@@ -1,36 +1,88 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Our Places 📸 
 
-## Getting Started
+A private, beautifully designed "digital scrapbook" for friend groups. 
+Built with a heavily customized **Directus CMS** backend, a **Next.js 16** frontend, and designed to run **100% for free without a credit card**.
 
-First, run the development server:
+![Memory Map Preview](/guide/preview-placeholder.png) *(Preview placeholder)*
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## 🏗️ The Streamlined Architecture
+
+```text
+┌─────────────────────────────────────────────┐
+│              FRONTEND (Next.js)              │
+│     Artistic UI · Map · Audio · Animations   │
+└──────────────────┬──────────────────────────┘
+                   │ Directus JS SDK (REST + WebSocket)
+┌──────────────────▼──────────────────────────┐
+│               DIRECTUS CMS                   │
+│   Collections · Flows · WebSockets · Auth    │
+└──────────────────┬──────────────────────────┘
+                   │
+┌──────────────────▼──────────────────────────┐
+│            Neon DB (PostgreSQL)              │
+│  Directus mirrors this schema natively       │
+└──────────────────┬──────────────────────────┘
+                   │
+┌──────────────────▼──────────────────────────┐
+│          Backblaze B2 (S3 Storage)           │
+│  Photos · Videos · Voice Notes · 10GB Free    │
+└─────────────────────────────────────────────┘
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 📦 The 100% Free Tech Stack (No Credit Card Required)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Frontend
+| Technology | Purpose | Free Tier Details |
+|---|---|---|
+| **Next.js 16** | App framework | Hosted freely on Vercel |
+| **Tailwind v4** | Styling | Open Source |
+| **Framer Motion** | Artistic animations | Open Source |
+| **MapLibre GL JS** | Memory Map | **100% Free (OpenFreeMap vector tiles)** |
+| **@directus/sdk** | API & Realtime client | Open Source |
+| **Howler.js** | Interactive sound design | Open Source |
 
-## Learn More
+### Backend / CMS
+| Technology | Purpose | Free Tier Details |
+|---|---|---|
+| **Directus 11** | Headless CMS + API + Auth | Open Source (self-hosted) |
+| **Neon DB** | PostgreSQL database | **0.5 GB storage, 100 compute hours/month** |
+| **Backblaze B2** | Media storage (photos/video/audio) | **10 GB storage, always free** |
+| **Render** | Host Directus | **Free Web Service** (512MB RAM) |
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## ✨ Features
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Live Memory Threads:** WebSocket-powered realtime updates. When a friend posts a photo, video, or leaves a voice note, it appears instantly without refreshing.
+- **Global Memory Map:** A beautifully styled, vintage MapLibre GL JS map using OpenFreeMap vector tiles that natively queries PostGIS points via Directus geometry fields.
+- **Time Capsules:** Seal collections of memories. Directus Flows unlock them automatically on the set date, revealing a `canvas-confetti` explosion.
+- **Future Messages:** Leave letters or voice notes that display a wax-seal until a future date is reached.
+- **Artistic Polish:** Custom polaroid tilt algorithms, Framer Motion page transitions, and tactile sound design (camera shutters, UI clicks, success pops) via `Howler.js`.
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 🚀 Getting Started (Absolute Beginners)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+We have created an extensive set of step-by-step guides in the `/guide` folder to help you deploy this application perfectly for free. Start here:
+
+1. [Setting up Neon DB (Postgres)](./guide/neon.md)
+2. [Setting up Backblaze B2 (File Storage)](./guide/backblaze-b2.md)
+3. [Setting up Render (Backend Hosting)](./guide/render.md)
+4. [Setting up Vercel (Frontend Hosting)](./guide/vercel.md)
+
+### Local Development
+
+1. **Start the Frontend:**
+   ```bash
+   npm install
+   npm run dev
+   ```
+2. **Start the Backend (Directus):**
+   Copy `.env.example` to `.env` and fill in your Neon and Backblaze B2 credentials.
+   ```bash
+   docker-compose up -d
+   ```
+
+*Enjoy your private, digital scrapbook!*

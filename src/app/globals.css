@@ -1,26 +1,220 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* ─── Our Places Design System ─── */
 @theme inline {
+  /* Fonts */
+  --font-serif: var(--font-playfair);
+  --font-sans: var(--font-inter);
+
+  /* Brand Colors — Warm Earth Tones */
+  --color-parchment-50:  #fdf8f0;
+  --color-parchment-100: #f9edda;
+  --color-parchment-200: #f2d9b3;
+  --color-parchment-300: #e8c08a;
+  --color-parchment-400: #dba462;
+  --color-parchment-500: #cc8a3f;
+
+  --color-sage-50:  #f2f5f0;
+  --color-sage-100: #dde8d9;
+  --color-sage-200: #bdd2b5;
+  --color-sage-300: #98b88e;
+  --color-sage-400: #739e69;
+  --color-sage-500: #557a4d;
+
+  --color-terra-50:  #fdf2ee;
+  --color-terra-100: #f9ddd3;
+  --color-terra-200: #f2b9a7;
+  --color-terra-300: #e8917a;
+  --color-terra-400: #d96b52;
+  --color-terra-500: #c24d33;
+
+  --color-ink-900:  #1a1410;
+  --color-ink-800:  #2d2419;
+  --color-ink-700:  #3d3222;
+  --color-ink-600:  #5c4d37;
+  --color-ink-500:  #7a6650;
+  --color-ink-400:  #9c8878;
+  --color-ink-300:  #c0b0a2;
+  --color-ink-200:  #ddd3cb;
+  --color-ink-100:  #f0ebe6;
+  --color-ink-50:   #faf7f5;
+
+  --color-warm-gold: #c8a96e;
+  --color-wax-seal:  #8b3a2f;
+
+  /* Semantic */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-surface:    var(--surface);
+  --color-border:     var(--border);
+  --color-accent:     var(--accent);
+
+  /* Radius */
+  --radius-polaroid: 2px;
+  --radius-card: 12px;
+  --radius-pill: 9999px;
+
+  /* Shadows */
+  --shadow-polaroid: 4px 4px 16px rgba(26,20,16,0.35), 0 1px 3px rgba(26,20,16,0.2);
+  --shadow-card: 0 4px 24px rgba(26,20,16,0.15);
+  --shadow-glow: 0 0 30px rgba(200,169,110,0.25);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ─── Dark-mode Variables (default for this app) ─── */
+:root {
+  --background: #1a1410;
+  --foreground: #f0ebe6;
+  --surface:    #2d2419;
+  --border:     #3d3222;
+  --accent:     #c8a96e;
+}
+
+/* Light mode variant (optional toggle) */
+.light {
+  --background: #fdf8f0;
+  --foreground: #1a1410;
+  --surface:    #f9edda;
+  --border:     #e8c08a;
+  --accent:     #8b3a2f;
+}
+
+/* ─── Base Styles ─── */
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Serif headings */
+h1, h2, h3, h4 {
+  font-family: var(--font-playfair), Georgia, serif;
+}
+
+/* ─── Scrollbar Styling ─── */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+/* ─── Polaroid Card Effect ─── */
+.polaroid {
+  background: #fdf8f0;
+  padding: 12px 12px 36px 12px;
+  box-shadow: var(--shadow-polaroid);
+  border-radius: var(--radius-polaroid);
+  position: relative;
+}
+.polaroid::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(255,255,255,0.06) 0%,
+    transparent 50%,
+    rgba(0,0,0,0.04) 100%
+  );
+  pointer-events: none;
+  border-radius: var(--radius-polaroid);
+}
+
+/* ─── Paper Texture Overlay ─── */
+.texture-paper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+/* ─── Gradient Backgrounds ─── */
+.bg-gradient-warm {
+  background: radial-gradient(
+    ellipse at top left,
+    rgba(200,169,110,0.12) 0%,
+    transparent 50%
+  ),
+  radial-gradient(
+    ellipse at bottom right,
+    rgba(192,77,51,0.08) 0%,
+    transparent 50%
+  ),
+  var(--background);
+}
+
+/* ─── Glassmorphism surface ─── */
+.glass {
+  background: rgba(45,36,25,0.7);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(200,169,110,0.15);
+}
+
+/* ─── Wax Seal ─── */
+.wax-seal {
+  background: radial-gradient(circle at 35% 35%, #c24d33, #8b3a2f 60%, #5c2018);
+  box-shadow: 0 2px 8px rgba(139,58,47,0.5), inset 0 1px 2px rgba(255,255,255,0.2);
+}
+
+/* ─── Typing indicator ─── */
+@keyframes bounce-dot {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+  40% { transform: translateY(-6px); opacity: 1; }
+}
+.dot-bounce span {
+  animation: bounce-dot 1.2s ease-in-out infinite;
+}
+.dot-bounce span:nth-child(2) { animation-delay: 0.15s; }
+.dot-bounce span:nth-child(3) { animation-delay: 0.30s; }
+
+/* ─── Photo developing animation ─── */
+@keyframes develop {
+  from { filter: saturate(0) brightness(1.6); opacity: 0.6; }
+  to   { filter: saturate(1) brightness(1);   opacity: 1; }
+}
+.animate-develop {
+  animation: develop 0.8s ease-out forwards;
+}
+
+/* ─── Map pin bounce ─── */
+@keyframes pin-drop {
+  0%   { transform: translateY(-20px) scale(0.8); opacity: 0; }
+  70%  { transform: translateY(4px) scale(1.05); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+.animate-pin-drop {
+  animation: pin-drop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+/* ─── Shimmer skeleton ─── */
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to   { background-position: 200% 0; }
+}
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--surface) 25%,
+    rgba(200,169,110,0.08) 50%,
+    var(--surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+  border-radius: 4px;
 }

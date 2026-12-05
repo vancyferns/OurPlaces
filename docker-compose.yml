@@ -1,0 +1,77 @@
+
+services:
+  # ─── Directus CMS ──────────────────────────────────────────────────────────
+  directus:
+    image: directus/directus:11
+    container_name: ourplaces-directus
+    ports:
+      - "8055:8055"
+    environment:
+      # Admin credentials (change for production!)
+      ADMIN_EMAIL: admin@ourplaces.local
+      ADMIN_PASSWORD: ourplaces_dev_2024
+
+      # Secret keys — generate new ones for production
+      SECRET: "super-secret-dev-key-change-in-production"
+      KEY: "another-secret-dev-key-change-me"
+
+      # Database — Neon DB (PostgreSQL)
+      # For local dev, use the postgres service below instead:
+      # DB_CLIENT: pg
+      # DB_HOST: postgres
+      # DB_PORT: 5432
+      # DB_DATABASE: ourplaces
+      # DB_USER: directus
+      # DB_PASSWORD: directus
+
+      # Neon DB (replace with your actual connection string)
+      DB_CLIENT: pg
+      DB_CONNECTION_STRING: "${NEON_DATABASE_URL}"
+
+      # File Storage — local filesystem for dev (switch to S3 for production)
+      STORAGE_LOCATIONS: "local"
+      STORAGE_LOCAL_DRIVER: "local"
+      STORAGE_LOCAL_ROOT: "/directus/uploads"
+
+      # CORS — allow Next.js dev server
+      CORS_ENABLED: "true"
+      CORS_ORIGIN: "http://localhost:3000,https://your-vercel-url.vercel.app"
+      CORS_CREDENTIALS: "true"
+
+      # Public URL (used for asset links)
+      PUBLIC_URL: "http://localhost:8055"
+
+      # Realtime (WebSockets)
+      WEBSOCKETS_ENABLED: "true"
+
+      # Email — Resend SMTP (100 free emails/day)
+      EMAIL_TRANSPORT: smtp
+      EMAIL_SMTP_HOST: smtp.resend.com
+      EMAIL_SMTP_PORT: 465
+      EMAIL_SMTP_USER: resend
+      EMAIL_SMTP_PASSWORD: "${RESEND_API_KEY}"
+      EMAIL_FROM: "Our Places <noreply@yourapp.com>"
+
+    volumes:
+      - directus_uploads:/directus/uploads
+      - directus_extensions:/directus/extensions
+
+  # ─── Local PostgreSQL (optional fallback for offline dev) ───────────────────
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: ourplaces-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: ourplaces
+      POSTGRES_USER: directus
+      POSTGRES_PASSWORD: directus
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    profiles:
+      - local-db  # Only starts with: docker compose --profile local-db up
+
+volumes:
+  directus_uploads:
+  directus_extensions:
+  postgres_data:
