@@ -2,7 +2,6 @@
 
 import { motion, type Variants } from "framer-motion";
 import Link from "next/link";
-import { useRequireAuth } from "@/contexts/auth-context";
 import { useAuth } from "@/contexts/auth-context";
 
 const FEATURES = [
@@ -10,7 +9,7 @@ const FEATURES = [
     href: "/timeline",
     icon: "📸",
     title: "Timeline",
-    description: "Browse all shared memories as a polaroid wall",
+    description: "Browse shared memories as a polaroid wall",
     color: "rgba(200,169,110,0.1)",
     border: "rgba(200,169,110,0.2)",
   },
@@ -26,7 +25,7 @@ const FEATURES = [
     href: "/capsules",
     icon: "📦",
     title: "Capsules",
-    description: "Time-locked collections waiting to be opened",
+    description: "Time-locked collections waiting to open",
     color: "rgba(192,77,51,0.1)",
     border: "rgba(192,77,51,0.2)",
   },
@@ -43,12 +42,12 @@ const FEATURES = [
 const containerVariants: Variants = {
   hidden: {},
   show: {
-    transition: { staggerChildren: 0.08, delayChildren: 0.2 },
+    transition: { staggerChildren: 0.06, delayChildren: 0.1 },
   },
 };
 
 const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 20 },
+  hidden: { opacity: 0, y: 14 },
   show: { opacity: 1, y: 0 },
 };
 
@@ -57,7 +56,7 @@ export default function HomePage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#1a1410" }}>
+      <div className="min-h-[80dvh] flex items-center justify-center" style={{ background: "#1a1410" }}>
         <div
           className="w-8 h-8 rounded-full border-2 animate-spin"
           style={{ borderColor: "rgba(200,169,110,0.3)", borderTopColor: "#c8a96e" }}
@@ -72,35 +71,34 @@ export default function HomePage() {
     return (
       <main
         id="home-page"
-        className="min-h-screen flex flex-col justify-center px-6 py-16"
+        className="min-h-dvh flex flex-col justify-center px-4 sm:px-6 py-10 sm:py-16"
         style={{
-          background: "radial-gradient(ellipse at top left, rgba(200,169,110,0.08) 0%, transparent 50%), radial-gradient(ellipse at bottom right, rgba(192,77,51,0.06) 0%, transparent 50%), #1a1410",
+          background:
+            "radial-gradient(ellipse at top left, rgba(200,169,110,0.08) 0%, transparent 50%), radial-gradient(ellipse at bottom right, rgba(192,77,51,0.06) 0%, transparent 50%), #1a1410",
         }}
       >
-        <div className="max-w-3xl mx-auto text-center space-y-8">
-          {/* Logo / Icon */}
+        <div className="max-w-3xl mx-auto text-center space-y-6 sm:space-y-8">
           <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
+            initial={{ scale: 0.85, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 0.6, type: "spring" }}
-            className="text-6xl mx-auto w-20 h-20 rounded-2xl flex items-center justify-center"
+            transition={{ duration: 0.45, type: "spring" }}
+            className="text-4xl sm:text-5xl mx-auto w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex items-center justify-center"
             style={{
               background: "rgba(200,169,110,0.08)",
-              border: "1px solid rgba(200,169,110,0.15)",
+              border: "1px solid rgba(200,169,110,0.18)",
             }}
           >
             📸
           </motion.div>
 
-          {/* Heading */}
           <motion.div
-            initial={{ y: 24, opacity: 0 }}
+            initial={{ y: 18, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.1, duration: 0.6 }}
+            transition={{ delay: 0.08, duration: 0.45 }}
             className="space-y-3"
           >
             <h1
-              className="text-6xl md:text-8xl leading-tight font-serif"
+              className="text-4xl sm:text-6xl md:text-7xl leading-[1.08] font-serif"
               style={{
                 fontFamily: "var(--font-playfair), serif",
                 color: "#f0ebe6",
@@ -110,35 +108,34 @@ export default function HomePage() {
               Our Places
             </h1>
             <p
-              className="text-xl md:text-2xl max-w-xl mx-auto"
+              className="text-lg sm:text-2xl max-w-xl mx-auto"
               style={{ color: "#c8a96e", fontFamily: "var(--font-playfair), serif" }}
             >
-              A private digital scrapbook for your closest friend groups.
+              A private scrapbook stored on your own cloud.
             </p>
           </motion.div>
 
-          {/* Description */}
           <motion.p
-            initial={{ y: 20, opacity: 0 }}
+            initial={{ y: 14, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.2, duration: 0.6 }}
-            className="text-base md:text-lg max-w-lg mx-auto leading-relaxed"
-            style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
+            transition={{ delay: 0.14, duration: 0.45 }}
+            className="text-sm sm:text-base max-w-lg mx-auto leading-relaxed"
+            style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
           >
-            Pin memories on an interactive map, upload polaroid photos, record voice notes, and seal collections inside time capsules to open years down the road.
+            Keep photos and videos in your own Cloudinary account and decide on every post exactly
+            which friends can view them.
           </motion.p>
 
-          {/* CTAs */}
           <motion.div
-            initial={{ y: 16, opacity: 0 }}
+            initial={{ y: 12, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.3, duration: 0.5 }}
-            className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4"
+            transition={{ delay: 0.2, duration: 0.4 }}
+            className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2"
           >
             <Link
               href="/signup"
               id="get-started-btn"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl font-semibold text-sm transition-all duration-200 hover:-translate-y-1"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 min-h-[48px] rounded-xl font-semibold text-sm transition-transform duration-150 active:scale-[0.98]"
               style={{
                 background: "linear-gradient(135deg, #c8a96e, #dba462)",
                 color: "#1a1410",
@@ -150,10 +147,10 @@ export default function HomePage() {
             </Link>
             <Link
               href="/login"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl font-medium text-sm transition-all duration-200 hover:-translate-y-1"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 min-h-[48px] rounded-xl font-medium text-sm transition-transform duration-150 active:scale-[0.98]"
               style={{
-                background: "rgba(200,169,110,0.06)",
-                border: "1px solid rgba(200,169,110,0.15)",
+                background: "rgba(200,169,110,0.08)",
+                border: "1px solid rgba(200,169,110,0.2)",
                 color: "#c8a96e",
                 fontFamily: "var(--font-inter), sans-serif",
               }}
@@ -163,33 +160,39 @@ export default function HomePage() {
           </motion.div>
         </div>
 
-        {/* Feature Highlights section */}
+        {/* Feature Highlights */}
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4, duration: 0.8 }}
-          className="max-w-4xl mx-auto mt-20 grid grid-cols-1 sm:grid-cols-2 gap-6"
+          transition={{ delay: 0.25, duration: 0.5 }}
+          className="max-w-4xl mx-auto mt-10 sm:mt-16 grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-5 w-full"
         >
           {[
-            { icon: "🗺️", title: "Shared Memory Map", desc: "Plot locations dynamically and explore where your group has traveled over the years." },
-            { icon: "📸", title: "Polaroid Timeline", desc: "Post memories, media, and comments updating instantly in realtime." },
-            { icon: "📦", title: "Time Capsules", desc: "Lock multiple memories in sealed capsules that automatically open on a future date." },
-            { icon: "✉️", title: "Future Messages", desc: "Leave voice notes and letters that stay sealed until a future moment." },
+            { icon: "☁️", title: "Your Cloud, Your Media", desc: "Connect your own Cloudinary account so photos and videos stay under your ownership." },
+            { icon: "🔐", title: "Per-Post Friend Access", desc: "Share a trip with 3 of your 5 friends and keep every asset private from everyone else." },
+            { icon: "🗺️", title: "Shared Memory Map", desc: "Pin trips and moments on a live interactive map to revisit everywhere you traveled." },
+            { icon: "📦", title: "Time Capsules & Voice", desc: "Seal voice notes, letters, and photo threads until a chosen future date." },
           ].map(({ icon, title, desc }) => (
             <div
               key={title}
-              className="p-5 rounded-2xl flex items-start gap-4"
+              className="p-4 sm:p-5 rounded-2xl flex items-start gap-3.5"
               style={{
-                background: "rgba(45,36,25,0.4)",
-                border: "1px solid rgba(200,169,110,0.08)",
+                background: "rgba(45,36,25,0.45)",
+                border: "1px solid rgba(200,169,110,0.1)",
               }}
             >
-              <span className="text-3xl" aria-hidden="true">{icon}</span>
+              <span className="text-2xl sm:text-3xl shrink-0" aria-hidden="true">{icon}</span>
               <div>
-                <h3 className="font-semibold font-serif text-sm mb-1 text-[#f0ebe6]" style={{ fontFamily: "var(--font-playfair), serif" }}>
+                <h3
+                  className="font-semibold font-serif text-sm sm:text-base mb-1 text-[#f0ebe6]"
+                  style={{ fontFamily: "var(--font-playfair), serif" }}
+                >
                   {title}
                 </h3>
-                <p className="text-xs leading-relaxed" style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}>
+                <p
+                  className="text-xs sm:text-sm leading-relaxed"
+                  style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
+                >
                   {desc}
                 </p>
               </div>
@@ -206,26 +209,27 @@ export default function HomePage() {
   return (
     <main
       id="home-page"
-      className="min-h-screen pb-24 md:pb-0"
+      className="min-h-dvh pb-24 md:pb-12"
       style={{
-        background: "radial-gradient(ellipse at top left, rgba(200,169,110,0.08) 0%, transparent 50%), radial-gradient(ellipse at bottom right, rgba(192,77,51,0.06) 0%, transparent 50%), #1a1410",
+        background:
+          "radial-gradient(ellipse at top left, rgba(200,169,110,0.08) 0%, transparent 50%), radial-gradient(ellipse at bottom right, rgba(192,77,51,0.06) 0%, transparent 50%), #1a1410",
       }}
     >
       {/* Hero */}
-      <section className="pt-16 pb-12 px-6 max-w-5xl mx-auto">
+      <section className="pt-6 sm:pt-14 pb-6 sm:pb-10 px-4 sm:px-6 max-w-5xl mx-auto">
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
         >
           <p
-            className="text-sm mb-3"
+            className="text-xs sm:text-sm mb-2"
             style={{ color: "#c8a96e", fontFamily: "var(--font-inter), sans-serif" }}
           >
-            Welcome back, {firstName} ✨
+            Welcome back, {firstName}
           </p>
           <h1
-            className="text-5xl md:text-7xl mb-4 leading-tight"
+            className="text-3xl sm:text-5xl md:text-6xl mb-2.5 leading-tight"
             style={{
               fontFamily: "var(--font-playfair), serif",
               color: "#f0ebe6",
@@ -235,99 +239,95 @@ export default function HomePage() {
             Our Places
           </h1>
           <p
-            className="text-lg max-w-lg"
-            style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
+            className="text-sm sm:text-base max-w-lg leading-relaxed"
+            style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
           >
-            A private archive of everywhere you've been, everything you've felt,
-            and everyone you've loved along the way.
+            Your private archive—hosted in your own cloud and shared only with the friends you pick.
           </p>
         </motion.div>
 
-        {/* Quick create CTA */}
+        {/* Mobile-first 2-column primary CTA strip */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3, duration: 0.5 }}
-          className="mt-8 flex flex-wrap gap-3"
+          transition={{ delay: 0.15, duration: 0.4 }}
+          className="mt-6 grid grid-cols-2 sm:flex sm:flex-wrap gap-3"
         >
           <Link
             href="/memory/new"
             id="hero-create-btn"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm transition-all duration-200 hover:-translate-y-1"
+            className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 min-h-[48px] rounded-xl font-semibold text-sm transition-transform duration-150 active:scale-[0.98]"
             style={{
               background: "linear-gradient(135deg, #c8a96e, #dba462)",
               color: "#1a1410",
               fontFamily: "var(--font-inter), sans-serif",
-              boxShadow: "0 4px 20px rgba(200,169,110,0.25)",
+              boxShadow: "0 4px 18px rgba(200,169,110,0.22)",
             }}
           >
-            <span aria-hidden="true">+</span> Add a Memory
+            <span aria-hidden="true">+</span> Add Memory
           </Link>
           <Link
             href="/timeline"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-medium text-sm transition-all duration-200 hover:-translate-y-1"
+            className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 min-h-[48px] rounded-xl font-medium text-sm transition-transform duration-150 active:scale-[0.98]"
             style={{
               background: "rgba(200,169,110,0.1)",
-              border: "1px solid rgba(200,169,110,0.2)",
+              border: "1px solid rgba(200,169,110,0.22)",
               color: "#c8a96e",
               fontFamily: "var(--font-inter), sans-serif",
             }}
           >
-            Browse Timeline →
+            Timeline →
           </Link>
         </motion.div>
       </section>
 
-      {/* Feature grid */}
-      <section className="px-6 pb-16 max-w-5xl mx-auto">
-        <motion.h2
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.4 }}
-          className="text-xs uppercase tracking-widest mb-6"
-          style={{ color: "#5c4d37", fontFamily: "var(--font-inter), sans-serif" }}
+      {/* Feature grid — interactive tap rows on mobile, 2x2 cards on tablet+ */}
+      <section className="px-4 sm:px-6 pb-8 sm:pb-12 max-w-5xl mx-auto">
+        <h2
+          className="text-xs font-medium tracking-wider mb-3.5 sm:mb-5"
+          style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
         >
-          Explore
-        </motion.h2>
+          Explore Spaces
+        </h2>
 
         <motion.div
           variants={containerVariants}
           initial="hidden"
           animate="show"
-          className="grid grid-cols-1 sm:grid-cols-2 gap-4"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4"
         >
           {FEATURES.map(({ href, icon, title, description, color, border }) => (
             <motion.div key={href} variants={itemVariants}>
               <Link
                 href={href}
                 id={`feature-${title.toLowerCase().replace(/\s+/g, "-")}`}
-                className="flex items-start gap-4 p-5 rounded-2xl transition-all duration-300 group block hover:-translate-y-1"
+                className="flex items-center sm:items-start gap-3.5 sm:gap-4 p-4 sm:p-5 min-h-[68px] rounded-2xl transition-all duration-200 group active:scale-[0.99] sm:hover:-translate-y-0.5"
                 style={{
                   background: color,
                   border: `1px solid ${border}`,
                 }}
               >
-                <span className="text-3xl mt-0.5 flex-shrink-0" aria-hidden="true">{icon}</span>
-                <div>
+                <span className="text-2xl sm:text-3xl shrink-0" aria-hidden="true">{icon}</span>
+                <div className="min-w-0 flex-1">
                   <h3
-                    className="font-semibold mb-1"
+                    className="font-semibold mb-0.5 sm:mb-1 truncate"
                     style={{
                       fontFamily: "var(--font-playfair), serif",
                       color: "#f0ebe6",
-                      fontSize: "1.1rem",
+                      fontSize: "1.05rem",
                     }}
                   >
                     {title}
                   </h3>
                   <p
-                    className="text-sm leading-relaxed"
-                    style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
+                    className="text-xs sm:text-sm leading-snug line-clamp-2"
+                    style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
                   >
                     {description}
                   </p>
                 </div>
                 <span
-                  className="ml-auto text-lg opacity-0 group-hover:opacity-100 transition-opacity self-center flex-shrink-0"
+                  className="ml-auto text-base sm:text-lg opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity self-center shrink-0"
                   style={{ color: "#c8a96e" }}
                   aria-hidden="true"
                 >
@@ -339,43 +339,59 @@ export default function HomePage() {
         </motion.div>
       </section>
 
-      {/* Setup hint when Directus isn't configured */}
+      {/* User-owned cloud & privacy quick links */}
       <motion.section
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ delay: 0.8 }}
-        className="px-6 pb-16 max-w-5xl mx-auto"
+        transition={{ delay: 0.3 }}
+        className="px-4 sm:px-6 pb-8 max-w-5xl mx-auto"
       >
         <div
-          className="rounded-2xl p-6"
+          className="rounded-2xl p-4 sm:p-6"
           style={{
             background: "rgba(45,36,25,0.5)",
-            border: "1px solid rgba(200,169,110,0.1)",
+            border: "1px solid rgba(200,169,110,0.12)",
           }}
         >
           <h2
-            className="text-lg mb-2"
-            style={{ fontFamily: "var(--font-playfair), serif", color: "#c0b0a2" }}
+            className="text-base sm:text-lg mb-1.5"
+            style={{ fontFamily: "var(--font-playfair), serif", color: "#f0ebe6" }}
           >
-            📋 Infrastructure Checklist
+            Data Ownership & Access Control
           </h2>
-          <ul
-            className="space-y-2 text-sm"
-            style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
+          <p
+            className="text-xs sm:text-sm mb-4 leading-relaxed"
+            style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
           >
-            {[
-              { label: "Neon DB created & connected to Directus", id: "check-neon" },
-              { label: "Backblaze B2 bucket configured", id: "check-b2" },
-              { label: "Directus deployed on Render", id: "check-render" },
-              { label: "Interactive maps powered by MapLibre & OpenFreeMap (Ready!)", id: "check-maplibre" },
-              { label: "UptimeRobot monitor keeping Render awake", id: "check-uptime" },
-            ].map(({ label, id }) => (
-              <li key={id} id={id} className="flex items-center gap-3">
-                <span style={{ color: "#3d3222" }} aria-hidden="true">○</span>
-                {label}
-              </li>
-            ))}
-          </ul>
+            Your photos, videos, and voice notes belong in your own cloud, and every memory lets
+            you pick exactly which friends can view them.
+          </p>
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2.5 sm:gap-3">
+            <Link
+              href="/settings"
+              className="inline-flex items-center justify-center sm:justify-start gap-2 px-4 min-h-[44px] rounded-xl text-xs sm:text-sm font-medium active:scale-[0.98] transition-transform"
+              style={{
+                background: "rgba(200,169,110,0.12)",
+                border: "1px solid rgba(200,169,110,0.22)",
+                color: "#c8a96e",
+                fontFamily: "var(--font-inter), sans-serif",
+              }}
+            >
+              ☁️ Connect Your Cloudinary →
+            </Link>
+            <Link
+              href="/friends"
+              className="inline-flex items-center justify-center sm:justify-start gap-2 px-4 min-h-[44px] rounded-xl text-xs sm:text-sm font-medium active:scale-[0.98] transition-transform"
+              style={{
+                background: "rgba(85,122,77,0.16)",
+                border: "1px solid rgba(115,158,105,0.28)",
+                color: "#bdd2b5",
+                fontFamily: "var(--font-inter), sans-serif",
+              }}
+            >
+              👥 Manage Friends Circle →
+            </Link>
+          </div>
         </div>
       </motion.section>
     </main>

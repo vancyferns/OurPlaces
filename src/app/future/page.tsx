@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { directus, readItems } from "@/lib/directus";
@@ -8,37 +8,45 @@ import type { ThreadEntry } from "@/lib/directus";
 import { useRequireAuth } from "@/contexts/auth-context";
 import { ThreadEntryCard } from "@/components/thread-entry";
 
+async function loadFutureMessages(): Promise<ThreadEntry[]> {
+  const data = await directus.request(
+    readItems("thread_entries", {
+      filter: { is_future_message: { _eq: true } } as Record<string, unknown>,
+      fields: [
+        "id", "type", "content", "photos", "voice_note",
+        "created_by", "is_future_message", "unlock_date", "date_created",
+        "memory_id",
+      ],
+      sort: ["unlock_date"],
+      limit: -1,
+    })
+  );
+  return data as ThreadEntry[];
+}
+
 export default function FuturePage() {
   const { isLoading: authLoading } = useRequireAuth();
   const [messages, setMessages] = useState<ThreadEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchMessages = useCallback(async () => {
-    try {
-      const data = await directus.request(
-        readItems("thread_entries", {
-          filter: { is_future_message: { _eq: true } } as Record<string, unknown>,
-          fields: [
-            "id", "type", "content", "photos", "voice_note",
-            "created_by", "is_future_message", "unlock_date", "date_created",
-            "memory_id",
-          ],
-          sort: ["unlock_date"],
-          limit: -1,
-        })
-      );
-      setMessages(data as ThreadEntry[]);
-    } catch {
-      setError("Couldn't load future messages.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    if (!authLoading) fetchMessages();
-  }, [authLoading, fetchMessages]);
+    if (authLoading) return;
+    let active = true;
+    loadFutureMessages()
+      .then((data) => {
+        if (active) setMessages(data);
+      })
+      .catch(() => {
+        if (active) setError("Couldn't load future messages.");
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [authLoading]);
 
   const locked = messages.filter(
     (m) => m.unlock_date && new Date(m.unlock_date) > new Date()
@@ -50,28 +58,28 @@ export default function FuturePage() {
   return (
     <main
       id="future-page"
-      className="min-h-screen pb-28 md:pb-12"
+      className="min-h-dvh pb-28 md:pb-12"
       style={{
         background: "radial-gradient(ellipse at top, rgba(200,169,110,0.05) 0%, transparent 50%), #1a1410",
       }}
     >
-      <div className="max-w-3xl mx-auto px-6 pt-12">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12">
         {/* Header */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-10 text-center"
+          className="mb-8 sm:mb-10 text-center"
         >
-          <div className="text-5xl mb-4" aria-hidden="true">✉️</div>
+          <div className="text-4xl sm:text-5xl mb-3" aria-hidden="true">✉️</div>
           <h1
-            className="text-4xl md:text-5xl mb-3"
+            className="text-3xl sm:text-4xl md:text-5xl mb-2"
             style={{ fontFamily: "var(--font-playfair), serif", color: "#f0ebe6" }}
           >
             Future Messages
           </h1>
           <p
             className="text-sm"
-            style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
+            style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
           >
             Messages sent to the future. Some are waiting to be read, others have arrived.
           </p>
@@ -111,9 +119,9 @@ export default function FuturePage() {
         {/* Empty state */}
         {!isLoading && !authLoading && messages.length === 0 && !error && (
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            className="py-16 text-center"
+            className="py-14 text-center"
           >
             <h2
               className="text-xl mb-2"
@@ -123,18 +131,18 @@ export default function FuturePage() {
             </h2>
             <p
               className="text-sm mb-6"
-              style={{ color: "#5c4d37", fontFamily: "var(--font-inter), sans-serif" }}
+              style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
             >
               Send a message to the future from any memory thread.
             </p>
             <Link
               href="/timeline"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm transition-all"
+              className="inline-flex items-center justify-center gap-1.5 px-5 min-h-[44px] rounded-xl text-sm transition-all"
               style={{
-                background: "rgba(200,169,110,0.1)",
+                background: "rgba(200,169,110,0.12)",
                 color: "#c8a96e",
                 fontFamily: "var(--font-inter), sans-serif",
-                border: "1px solid rgba(200,169,110,0.2)",
+                border: "1px solid rgba(200,169,110,0.22)",
               }}
             >
               Explore memories →

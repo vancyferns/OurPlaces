@@ -1,61 +1,109 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createDirectus, rest, staticToken, createUser, readRoles } from "@directus/sdk";
+import {
+  getStore,
+  hashPassword,
+  makeId,
+  signSessionToken,
+  toPublicUser,
+  verifyMutationOrigin,
+  SESSION_COOKIE_NAME,
+} from "@/lib/server-store";
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
+  if (!verifyMutationOrigin(request)) {
+    return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+
   try {
-    const { email, password, first_name, last_name } = await request.json();
+    const body = (await request.json()) as {
+      email?: string;
+      password?: string;
+      first_name?: string;
+      last_name?: string;
+    };
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = typeof body.password === "string" ? body.password : "";
+    const firstName = typeof body.first_name === "string" ? body.first_name.trim() : "";
+    const lastName = typeof body.last_name === "string" ? body.last_name.trim() : "";
 
-    if (!email || !password || !first_name || !last_name) {
-      return NextResponse.json(
-        { error: "All fields are required" },
-        { status: 400 }
-      );
+    if (!email || !password || !firstName || !lastName) {
+      return NextResponse.json({ error: "All fields are required" }, { status: 400 });
     }
 
-    const directusUrl = process.env.NEXT_PUBLIC_DIRECTUS_URL || "http://localhost:8055";
-    const adminToken = process.env.DIRECTUS_ADMIN_TOKEN;
+    const directusUrl = process.env.NEXT_PUBLIC_DIRECTUS_URL?.trim();
+    const adminToken = process.env.DIRECTUS_ADMIN_TOKEN?.trim();
 
-    if (!adminToken || adminToken === "your_directus_admin_token_here") {
-      return NextResponse.json(
-        { error: "Admin token not configured. Please log in to Directus (http://localhost:8055), set a static token on your administrator user profile, and add it as DIRECTUS_ADMIN_TOKEN in your .env file." },
-        { status: 500 }
+    if (!directusUrl || !adminToken || adminToken === "your_directus_admin_token_here") {
+      const store = getStore();
+      const exists = Array.from(store.users.values()).some(
+        (u) => u.email.toLowerCase() === email
       );
+      if (exists) {
+        return NextResponse.json(
+          { error: "An account with this email already exists" },
+          { status: 409 }
+        );
+      }
+
+      const id = makeId("user");
+      const user = {
+        id,
+        first_name: firstName,
+        last_name: lastName,
+        email,
+        avatar: null,
+        password_hash: hashPassword(password),
+      };
+      store.users.set(id, user);
+
+      const token = signSessionToken(id);
+      const res = NextResponse.json(
+        { success: true, user: toPublicUser(user), token },
+        { status: 201 }
+      );
+      res.cookies.set(SESSION_COOKIE_NAME, token, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "none",
+        partitioned: true,
+        path: "/",
+        maxAge: 7 * 24 * 60 * 60,
+      });
+      return res;
     }
 
-    // Initialize admin client to perform user creation
+    // External Directus mode
     const adminClient = createDirectus(directusUrl)
       .with(staticToken(adminToken))
       .with(rest());
 
-    // Retrieve all roles to find the default "Member" or non-admin role
     let roleId: string | undefined;
     try {
       const roles = await adminClient.request(readRoles({ fields: ["id", "name"] }));
-      // Match "Member" or "User" first, otherwise pick any non-Administrator role
       const matchedRole =
         roles.find((r) => r.name.toLowerCase() === "member" || r.name.toLowerCase() === "user") ||
         roles.find((r) => r.name !== "Administrator");
-      
       roleId = matchedRole?.id;
-    } catch (e) {
-      console.warn("Could not query roles, attempting signup without explicit role ID:", e);
+    } catch {
+      // Proceed without explicit role ID
     }
 
-    // Create the user
     await adminClient.request(
       createUser({
         email,
         password,
-        first_name,
-        last_name,
+        first_name: firstName,
+        last_name: lastName,
         ...(roleId ? { role: roleId } : {}),
       })
     );
 
     return NextResponse.json({ success: true }, { status: 201 });
-  } catch (error: any) {
-    console.error("Directus user registration error:", error);
-    const message = error?.errors?.[0]?.message || "Failed to create user. Email may already be in use.";
+  } catch (error: unknown) {
+    const errObj = error as { errors?: { message?: string }[] };
+    const message =
+      errObj?.errors?.[0]?.message || "Failed to create user. Email may already be in use.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

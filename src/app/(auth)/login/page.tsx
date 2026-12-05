@@ -61,7 +61,7 @@ function LoginForm() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@example.com"
-          className="w-full rounded-lg px-4 py-3 text-sm outline-none transition-all duration-200"
+          className="w-full rounded-xl px-4 min-h-[46px] text-base sm:text-sm outline-none transition-all duration-200"
           style={{
             background: "rgba(26,20,16,0.6)",
             border: "1px solid rgba(200,169,110,0.2)",
@@ -96,7 +96,7 @@ function LoginForm() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="••••••••"
-          className="w-full rounded-lg px-4 py-3 text-sm outline-none transition-all duration-200"
+          className="w-full rounded-xl px-4 min-h-[46px] text-base sm:text-sm outline-none transition-all duration-200"
           style={{
             background: "rgba(26,20,16,0.6)",
             border: "1px solid rgba(200,169,110,0.2)",
@@ -119,7 +119,7 @@ function LoginForm() {
         <motion.p
           initial={{ opacity: 0, y: -4 }}
           animate={{ opacity: 1, y: 0 }}
-          className="text-sm px-4 py-3 rounded-lg"
+          className="text-sm px-4 py-3 rounded-xl"
           style={{
             background: "rgba(192,77,51,0.12)",
             border: "1px solid rgba(192,77,51,0.25)",
@@ -138,7 +138,7 @@ function LoginForm() {
         id="login-submit-btn"
         type="submit"
         disabled={isPending || !email || !password}
-        className="w-full py-3 rounded-lg font-semibold text-sm transition-all duration-200 mt-2"
+        className="w-full min-h-[48px] rounded-xl font-semibold text-sm transition-transform duration-150 active:scale-[0.98] mt-2"
         style={{
           background: isPending
             ? "rgba(200,169,110,0.4)"
@@ -146,12 +146,6 @@ function LoginForm() {
           color: "#1a1410",
           fontFamily: "var(--font-inter), sans-serif",
           cursor: isPending ? "not-allowed" : "pointer",
-        }}
-        onMouseEnter={(e) => {
-          if (!isPending) e.currentTarget.style.transform = "translateY(-1px)";
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.transform = "translateY(0)";
         }}
       >
         {isPending ? (
@@ -166,6 +160,52 @@ function LoginForm() {
           "Sign In"
         )}
       </button>
+
+      {/* Quick switch among the 5 sample friends */}
+      <div className="pt-4 mt-4" style={{ borderTop: "1px solid rgba(200,169,110,0.12)" }}>
+        <p
+          className="text-xs mb-2.5 text-center"
+          style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
+        >
+          Quick demo sign-in (5 friends · Goa trip shared with 3)
+        </p>
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-center gap-2">
+          {[
+            { name: "Maya", email: "maya@ourplaces.app", tag: "owner" },
+            { name: "Arjun", email: "arjun@ourplaces.app", tag: "in Goa" },
+            { name: "Zara", email: "zara@ourplaces.app", tag: "in Goa" },
+            { name: "Kabir", email: "kabir@ourplaces.app", tag: "excluded" },
+            { name: "Elena", email: "elena@ourplaces.app", tag: "excluded" },
+          ].map((friend) => (
+            <button
+              key={friend.email}
+              type="button"
+              disabled={isPending}
+              onClick={async () => {
+                setError("");
+                setIsPending(true);
+                try {
+                  await login(friend.email, "ourplaces123");
+                  router.replace(redirectTo);
+                } catch {
+                  setError("Could not sign in with demo account.");
+                } finally {
+                  setIsPending(false);
+                }
+              }}
+              className="px-3 min-h-[42px] rounded-xl text-xs transition-transform active:scale-95"
+              style={{
+                background: "rgba(26,20,16,0.65)",
+                border: "1px solid rgba(200,169,110,0.18)",
+                color: "#f0ebe6",
+                fontFamily: "var(--font-inter), sans-serif",
+              }}
+            >
+              {friend.name} <span style={{ color: "#9c8878" }}>({friend.tag})</span>
+            </button>
+          ))}
+        </div>
+      </div>
     </form>
   );
 }
@@ -175,12 +215,12 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 24 }}
+      initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: "easeOut" }}
+      transition={{ duration: 0.4, ease: "easeOut" }}
     >
       <div
-        className="rounded-2xl p-8"
+        className="rounded-2xl p-5 sm:p-8"
         style={{
           background: "rgba(45,36,25,0.75)",
           backdropFilter: "blur(24px)",
@@ -189,19 +229,15 @@ export default function LoginPage() {
           boxShadow: "0 24px 60px rgba(0,0,0,0.5)",
         }}
       >
-        {/* Icon */}
-        <motion.div
-          initial={{ scale: 0.7, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: 0.15, type: "spring", stiffness: 200 }}
-          className="text-5xl text-center mb-6"
+        <div
+          className="text-4xl sm:text-5xl text-center mb-4 sm:mb-6"
           aria-hidden="true"
         >
           📷
-        </motion.div>
+        </div>
 
         <h1
-          className="text-4xl text-center mb-1"
+          className="text-3xl sm:text-4xl text-center mb-1"
           style={{
             fontFamily: "var(--font-playfair), serif",
             color: "#f0ebe6",
@@ -211,7 +247,7 @@ export default function LoginPage() {
           Our Places
         </h1>
         <p
-          className="text-center text-sm mb-8"
+          className="text-center text-sm mb-6 sm:mb-8"
           style={{ fontFamily: "var(--font-inter), sans-serif", color: "#9c8878" }}
         >
           where every place becomes a memory
@@ -222,16 +258,16 @@ export default function LoginPage() {
           <LoginForm />
         </Suspense>
 
-        <div className="mt-6 pt-6 text-center" style={{ borderTop: "1px solid rgba(200,169,110,0.12)" }}>
+        <div className="mt-6 pt-5 text-center" style={{ borderTop: "1px solid rgba(200,169,110,0.12)" }}>
           <p
-            className="text-xs mb-2"
-            style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
+            className="text-xs mb-1.5"
+            style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
           >
-            Don't have an account yet?
+            Don&apos;t have an account yet?
           </p>
           <Link
             href="/signup"
-            className="text-sm font-semibold hover:underline"
+            className="inline-flex items-center min-h-[40px] px-3 text-sm font-semibold hover:underline"
             style={{ color: "#c8a96e", fontFamily: "var(--font-inter), sans-serif" }}
           >
             Create an Account

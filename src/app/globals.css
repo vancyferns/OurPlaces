@@ -81,6 +81,7 @@
 /* ─── Base Styles ─── */
 html {
   scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -89,11 +90,28 @@ body {
   font-family: var(--font-inter), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
 }
 
 /* Serif headings */
 h1, h2, h3, h4 {
   font-family: var(--font-playfair), Georgia, serif;
+  text-wrap: balance;
+}
+
+/* Hide scrollbars on horizontal mobile scrollers */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* ─── Scrollbar Styling ─── */
@@ -114,10 +132,15 @@ h1, h2, h3, h4 {
 /* ─── Polaroid Card Effect ─── */
 .polaroid {
   background: #fdf8f0;
-  padding: 12px 12px 36px 12px;
+  padding: 8px 8px 18px 8px;
   box-shadow: var(--shadow-polaroid);
   border-radius: var(--radius-polaroid);
   position: relative;
+}
+@media (min-width: 640px) {
+  .polaroid {
+    padding: 12px 12px 28px 12px;
+  }
 }
 .polaroid::after {
   content: '';
@@ -131,6 +154,14 @@ h1, h2, h3, h4 {
   );
   pointer-events: none;
   border-radius: var(--radius-polaroid);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* ─── Paper Texture Overlay ─── */

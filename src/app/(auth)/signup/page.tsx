@@ -44,8 +44,8 @@ function SignupForm() {
       // 2. Log in automatically on success
       await login(email, password);
       router.replace("/");
-    } catch (err: any) {
-      setError(err?.message || "Registration failed. Try again.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Registration failed. Try again.");
     } finally {
       setIsPending(false);
     }
@@ -54,7 +54,7 @@ function SignupForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       {/* Name fields */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label
             htmlFor="signup-firstname"
@@ -70,7 +70,7 @@ function SignupForm() {
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
             placeholder="John"
-            className="w-full rounded-lg px-3 py-2.5 text-sm outline-none transition-all duration-200"
+            className="w-full rounded-xl px-4 min-h-[46px] text-base sm:text-sm outline-none transition-all duration-200"
             style={{
               background: "rgba(26,20,16,0.6)",
               border: "1px solid rgba(200,169,110,0.2)",
@@ -102,7 +102,7 @@ function SignupForm() {
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
             placeholder="Doe"
-            className="w-full rounded-lg px-3 py-2.5 text-sm outline-none transition-all duration-200"
+            className="w-full rounded-xl px-4 min-h-[46px] text-base sm:text-sm outline-none transition-all duration-200"
             style={{
               background: "rgba(26,20,16,0.6)",
               border: "1px solid rgba(200,169,110,0.2)",
@@ -138,7 +138,7 @@ function SignupForm() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@example.com"
-          className="w-full rounded-lg px-4 py-3 text-sm outline-none transition-all duration-200"
+          className="w-full rounded-xl px-4 min-h-[46px] text-base sm:text-sm outline-none transition-all duration-200"
           style={{
             background: "rgba(26,20,16,0.6)",
             border: "1px solid rgba(200,169,110,0.2)",
@@ -173,7 +173,7 @@ function SignupForm() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="••••••••"
-          className="w-full rounded-lg px-4 py-3 text-sm outline-none transition-all duration-200"
+          className="w-full rounded-xl px-4 min-h-[46px] text-base sm:text-sm outline-none transition-all duration-200"
           style={{
             background: "rgba(26,20,16,0.6)",
             border: "1px solid rgba(200,169,110,0.2)",
@@ -196,7 +196,7 @@ function SignupForm() {
         <motion.p
           initial={{ opacity: 0, y: -4 }}
           animate={{ opacity: 1, y: 0 }}
-          className="text-sm px-4 py-3 rounded-lg"
+          className="text-sm px-4 py-3 rounded-xl"
           style={{
             background: "rgba(192,77,51,0.12)",
             border: "1px solid rgba(192,77,51,0.25)",
@@ -215,7 +215,7 @@ function SignupForm() {
         id="signup-submit-btn"
         type="submit"
         disabled={isPending || !firstName || !lastName || !email || !password}
-        className="w-full py-3 rounded-lg font-semibold text-sm transition-all duration-200 mt-2"
+        className="w-full min-h-[48px] rounded-xl font-semibold text-sm transition-transform duration-150 active:scale-[0.98] mt-2"
         style={{
           background: isPending
             ? "rgba(200,169,110,0.4)"
@@ -223,12 +223,6 @@ function SignupForm() {
           color: "#1a1410",
           fontFamily: "var(--font-inter), sans-serif",
           cursor: isPending ? "not-allowed" : "pointer",
-        }}
-        onMouseEnter={(e) => {
-          if (!isPending) e.currentTarget.style.transform = "translateY(-1px)";
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.transform = "translateY(0)";
         }}
       >
         {isPending ? (
@@ -250,12 +244,12 @@ function SignupForm() {
 export default function SignupPage() {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 24 }}
+      initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: "easeOut" }}
+      transition={{ duration: 0.4, ease: "easeOut" }}
     >
       <div
-        className="rounded-2xl p-8"
+        className="rounded-2xl p-5 sm:p-8"
         style={{
           background: "rgba(45,36,25,0.75)",
           backdropFilter: "blur(24px)",
@@ -264,19 +258,15 @@ export default function SignupPage() {
           boxShadow: "0 24px 60px rgba(0,0,0,0.5)",
         }}
       >
-        {/* Icon */}
-        <motion.div
-          initial={{ scale: 0.7, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: 0.15, type: "spring", stiffness: 200 }}
-          className="text-5xl text-center mb-6"
+        <div
+          className="text-4xl sm:text-5xl text-center mb-4 sm:mb-6"
           aria-hidden="true"
         >
           ✍️
-        </motion.div>
+        </div>
 
         <h1
-          className="text-4xl text-center mb-1"
+          className="text-3xl sm:text-4xl text-center mb-1"
           style={{
             fontFamily: "var(--font-playfair), serif",
             color: "#f0ebe6",
@@ -286,24 +276,24 @@ export default function SignupPage() {
           Join Our Places
         </h1>
         <p
-          className="text-center text-sm mb-8"
+          className="text-center text-sm mb-6 sm:mb-8"
           style={{ fontFamily: "var(--font-inter), sans-serif", color: "#9c8878" }}
         >
-          Start archiving your group's history together
+          Start archiving your group&apos;s history together
         </p>
 
         <SignupForm />
 
-        <div className="mt-6 pt-6 text-center" style={{ borderTop: "1px solid rgba(200,169,110,0.12)" }}>
+        <div className="mt-6 pt-5 text-center" style={{ borderTop: "1px solid rgba(200,169,110,0.12)" }}>
           <p
-            className="text-xs mb-2"
-            style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
+            className="text-xs mb-1.5"
+            style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
           >
             Already have an account?
           </p>
           <Link
             href="/login"
-            className="text-sm font-semibold hover:underline"
+            className="inline-flex items-center min-h-[40px] px-3 text-sm font-semibold hover:underline"
             style={{ color: "#c8a96e", fontFamily: "var(--font-inter), sans-serif" }}
           >
             Sign In Instead

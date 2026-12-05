@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Playfair_Display, Inter } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/app-shell";
@@ -15,6 +15,13 @@ const inter = Inter({
   subsets: ["latin"],
   display: "swap",
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#1a1410",
+};
 
 export const metadata: Metadata = {
   title: "Our Places — A Shared Memory Archive",
@@ -38,7 +45,7 @@ export default function RootLayout({
       lang="en"
       className={`${playfair.variable} ${inter.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#1a1410]">
+      <body className="min-h-full flex flex-col bg-[#1a1410] overflow-x-hidden">
         <AppShell>{children}</AppShell>
       </body>
     </html>

@@ -1,14 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { directus, readItems, getThumbnailUrl } from "@/lib/directus";
 import type { Memory } from "@/lib/directus";
 import { useRequireAuth } from "@/contexts/auth-context";
 
-// Dynamically import the map canvas to avoid SSR (mapbox-gl uses `window`)
+// Dynamically import the map canvas to avoid SSR (maplibre uses `window`)
 const MapCanvas = dynamic(
   () => import("@/components/map-canvas").then((m) => ({ default: m.MapCanvas })),
   {
@@ -54,9 +54,11 @@ export function MemoryMapClient() {
   const [filter, setFilter] = useState("all");
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
-  const fetchMemories = useCallback(async () => {
-    try {
-      const data = await directus.request(
+  useEffect(() => {
+    if (authLoading) return;
+    let active = true;
+    directus
+      .request(
         readItems("memories", {
           filter: { status: { _eq: "published" } } as Record<string, unknown>,
           fields: [
@@ -65,18 +67,20 @@ export function MemoryMapClient() {
           ],
           limit: -1,
         })
-      );
-      setMemories(data as Memory[]);
-    } catch {
-      // silent fail — map shows empty
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!authLoading) fetchMemories();
-  }, [authLoading, fetchMemories]);
+      )
+      .then((data) => {
+        if (active) setMemories(data as Memory[]);
+      })
+      .catch(() => {
+        // silent fail — map shows empty
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [authLoading]);
 
   const mappedMemories = memories.filter((m) => m.location != null);
   const unmappedCount = memories.length - mappedMemories.length;
@@ -89,18 +93,17 @@ export function MemoryMapClient() {
   return (
     <div
       id="map-page"
-      className="relative flex"
-      style={{ height: "calc(100vh - 57px)" }} // subtract nav height
+      className="relative flex h-[calc(100dvh-52px-62px)] md:h-[calc(100dvh-57px)] overflow-hidden"
     >
-      {/* ── Sidebar ────────────────────────────────────────────────────────── */}
+      {/* ── Desktop Sidebar (hidden on mobile so map is full-bleed) ──────── */}
       <AnimatePresence>
         {sidebarOpen && (
           <motion.aside
             initial={{ x: -300, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: -300, opacity: 0 }}
-            transition={{ duration: 0.3, ease: "easeOut" }}
-            className="relative z-10 flex-shrink-0 flex flex-col overflow-y-auto"
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="hidden md:flex relative z-10 flex-shrink-0 flex-col overflow-y-auto"
             style={{
               width: 280,
               background: "rgba(22,17,13,0.95)",
@@ -118,7 +121,7 @@ export function MemoryMapClient() {
               </h1>
               <p
                 className="text-xs mb-4"
-                style={{ color: "#5c4d37", fontFamily: "var(--font-inter), sans-serif" }}
+                style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
               >
                 {isLoading
                   ? "Loading…"
@@ -133,15 +136,18 @@ export function MemoryMapClient() {
                     key={value}
                     id={`map-filter-${value}`}
                     onClick={() => setFilter(value)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs transition-all"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs transition-all"
                     style={{
                       fontFamily: "var(--font-inter), sans-serif",
                       background:
                         filter === value
                           ? "linear-gradient(135deg, #c8a96e, #dba462)"
                           : "rgba(45,36,25,0.7)",
-                      color: filter === value ? "#1a1410" : "#7a6650",
-                      border: filter === value ? "1px solid transparent" : "1px solid rgba(200,169,110,0.12)",
+                      color: filter === value ? "#1a1410" : "#9c8878",
+                      border:
+                        filter === value
+                          ? "1px solid transparent"
+                          : "1px solid rgba(200,169,110,0.12)",
                       fontWeight: filter === value ? 600 : 400,
                     }}
                     aria-pressed={filter === value}
@@ -163,7 +169,6 @@ export function MemoryMapClient() {
                     className="rounded-xl overflow-hidden"
                     style={{ border: "1px solid rgba(200,169,110,0.2)" }}
                   >
-                    {/* Cover */}
                     {selected.cover_image && (
                       <div style={{ height: 140, overflow: "hidden", position: "relative" }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -179,7 +184,7 @@ export function MemoryMapClient() {
                         />
                       </div>
                     )}
-                    <div className="p-3" style={{ background: "rgba(45,36,25,0.8)" }}>
+                    <div className="p-3" style={{ background: "rgba(45,36,25,0.85)" }}>
                       <p
                         className="font-semibold text-sm mb-1 truncate"
                         style={{ color: "#f0ebe6", fontFamily: "var(--font-playfair), serif" }}
@@ -188,8 +193,8 @@ export function MemoryMapClient() {
                       </p>
                       {selected.location_name && (
                         <p
-                          className="text-xs mb-2"
-                          style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
+                          className="text-xs mb-2.5"
+                          style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
                         >
                           📍 {selected.location_name}
                         </p>
@@ -197,12 +202,12 @@ export function MemoryMapClient() {
                       <Link
                         href={`/memory/${selected.id}`}
                         id={`sidebar-open-memory-${selected.id}`}
-                        className="inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg transition-colors"
+                        className="inline-flex items-center justify-center gap-1 text-xs px-3 min-h-[38px] rounded-lg transition-colors"
                         style={{
-                          background: "rgba(200,169,110,0.15)",
+                          background: "rgba(200,169,110,0.16)",
                           color: "#c8a96e",
                           fontFamily: "var(--font-inter), sans-serif",
-                          border: "1px solid rgba(200,169,110,0.2)",
+                          border: "1px solid rgba(200,169,110,0.22)",
                         }}
                       >
                         Open memory →
@@ -215,7 +220,7 @@ export function MemoryMapClient() {
               {!selected && !isLoading && filtered.length === 0 && (
                 <p
                   className="text-xs py-4 text-center"
-                  style={{ color: "#3d3222", fontFamily: "var(--font-inter), sans-serif" }}
+                  style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
                 >
                   No memories with location data yet.
                   <br />
@@ -229,18 +234,18 @@ export function MemoryMapClient() {
         )}
       </AnimatePresence>
 
-      {/* Sidebar toggle */}
+      {/* Desktop Sidebar toggle */}
       <button
         id="sidebar-toggle"
         onClick={() => setSidebarOpen((v) => !v)}
-        className="absolute left-0 top-1/2 -translate-y-1/2 z-20 w-6 h-12 flex items-center justify-center rounded-r-lg transition-all"
+        className="hidden md:flex absolute top-1/2 -translate-y-1/2 z-20 w-7 h-12 items-center justify-center rounded-r-lg transition-all"
         style={{
-          background: "rgba(45,36,25,0.9)",
+          background: "rgba(45,36,25,0.92)",
           border: "1px solid rgba(200,169,110,0.15)",
           borderLeft: "none",
-          color: "#7a6650",
+          color: "#c8a96e",
           left: sidebarOpen ? 280 : 0,
-          transition: "left 0.3s ease",
+          transition: "left 0.25s ease",
         }}
         aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
       >
@@ -249,6 +254,49 @@ export function MemoryMapClient() {
 
       {/* ── Map canvas ─────────────────────────────────────────────────────── */}
       <div className="flex-1 relative overflow-hidden">
+        {/* Mobile floating horizontal filter bar */}
+        <div className="md:hidden absolute top-3 left-3 right-3 z-20 flex flex-col gap-1.5 pointer-events-none">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto pb-1">
+            {Object.entries(CATEGORY_META).map(([value, { icon, label }]) => (
+              <button
+                key={value}
+                onClick={() => setFilter(value)}
+                className="flex items-center gap-1 px-3 min-h-[38px] rounded-xl text-xs whitespace-nowrap shrink-0 shadow-md"
+                style={{
+                  fontFamily: "var(--font-inter), sans-serif",
+                  background:
+                    filter === value
+                      ? "linear-gradient(135deg, #c8a96e, #dba462)"
+                      : "rgba(26,20,16,0.88)",
+                  backdropFilter: "blur(12px)",
+                  color: filter === value ? "#1a1410" : "#ddd3cb",
+                  border:
+                    filter === value
+                      ? "1px solid transparent"
+                      : "1px solid rgba(200,169,110,0.2)",
+                  fontWeight: filter === value ? 600 : 500,
+                }}
+                aria-pressed={filter === value}
+              >
+                <span aria-hidden="true">{icon}</span>
+                {label}
+              </button>
+            ))}
+          </div>
+          {!isLoading && (
+            <span
+              className="self-start text-[11px] px-2.5 py-1 rounded-lg pointer-events-none"
+              style={{
+                background: "rgba(26,20,16,0.82)",
+                color: "#c0b0a2",
+                border: "1px solid rgba(200,169,110,0.14)",
+              }}
+            >
+              {filtered.length} place{filtered.length !== 1 ? "s" : ""} mapped
+            </span>
+          )}
+        </div>
+
         <MapCanvas
           memories={filtered}
           onSelectMemory={(m) => {
@@ -257,6 +305,74 @@ export function MemoryMapClient() {
           }}
           selectedId={selected?.id ?? null}
         />
+
+        {/* Mobile bottom preview sheet when a marker is tapped */}
+        <AnimatePresence>
+          {selected && (
+            <motion.div
+              key={`mobile-sheet-${selected.id}`}
+              initial={{ y: 140, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 140, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="md:hidden absolute bottom-3 left-3 right-3 z-20 rounded-2xl p-3 flex items-center gap-3 shadow-2xl"
+              style={{
+                background: "rgba(26,20,16,0.95)",
+                backdropFilter: "blur(18px)",
+                border: "1px solid rgba(200,169,110,0.25)",
+              }}
+            >
+              {selected.cover_image && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={getThumbnailUrl(
+                    typeof selected.cover_image === "string"
+                      ? selected.cover_image
+                      : selected.cover_image.id,
+                    { width: 200, height: 200, fit: "cover", format: "webp" }
+                  )}
+                  alt={selected.title}
+                  className="w-16 h-16 rounded-xl object-cover shrink-0"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <p
+                  className="font-semibold text-sm truncate"
+                  style={{ color: "#f0ebe6", fontFamily: "var(--font-playfair), serif" }}
+                >
+                  {selected.title}
+                </p>
+                {selected.location_name && (
+                  <p
+                    className="text-xs truncate mb-1.5"
+                    style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
+                  >
+                    {selected.location_name}
+                  </p>
+                )}
+                <Link
+                  href={`/memory/${selected.id}`}
+                  className="inline-flex items-center justify-center px-3.5 min-h-[38px] rounded-xl text-xs font-semibold"
+                  style={{
+                    background: "linear-gradient(135deg, #c8a96e, #dba462)",
+                    color: "#1a1410",
+                  }}
+                >
+                  Open memory →
+                </Link>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                aria-label="Close memory preview"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-lg shrink-0"
+                style={{ color: "#9c8878" }}
+              >
+                ×
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );

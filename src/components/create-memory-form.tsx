@@ -3,7 +3,18 @@
 import { useEffect, useRef, useState, useCallback, type ChangeEvent, type FormEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { directus, createItem, uploadFiles, latLngToGeoPoint } from "@/lib/directus";
+import Link from "next/link";
+import {
+  directus,
+  createItem,
+  uploadFiles,
+  latLngToGeoPoint,
+  fetchFriendsData,
+  getCloudinaryStatus,
+  type DirectusUser,
+  type VisibilityMode,
+  type CloudinaryStatus,
+} from "@/lib/directus";
 import { MiniMapPicker } from "@/components/mini-map-picker";
 import { ImageCropModal } from "@/components/image-crop-modal";
 import { useSound } from "@/contexts/sound-context";
@@ -21,6 +32,8 @@ type FormState = {
   locationName: string;
   /** Optional user-selected color for the memory card/cover theme */
   memoryColor: string;
+  visibility: VisibilityMode;
+  sharedWith: string[];
   // croppedBlob holds the canvas-cropped image ready for upload
   croppedBlob: Blob | null;
   coverPreview: string; // object URL for the cropped preview
@@ -52,6 +65,8 @@ const INITIAL_STATE: FormState = {
   location: null,
   locationName: "",
   memoryColor: "sand",
+  visibility: "selected_friends",
+  sharedWith: [],
   croppedBlob: null,
   coverPreview: "",
 };
@@ -92,9 +107,26 @@ export function CreateMemoryForm() {
   const [customMemoryHex, setCustomMemoryHex] = useState<string>("#c8a96e");
   const chosenMemoryColor = form.memoryColor === "custom" ? customMemoryHex : form.memoryColor;
 
+  const [friends, setFriends] = useState<DirectusUser[]>([]);
+  const [cloudStatus, setCloudStatus] = useState<CloudinaryStatus | null>(null);
+
   useEffect(() => {
-    if (form.memoryColor !== "custom") setCustomMemoryHex("#c8a96e");
-  }, [form.memoryColor]);
+    fetchFriendsData()
+      .then((res) => setFriends(res.friends))
+      .catch(() => {});
+    getCloudinaryStatus()
+      .then((res) => setCloudStatus(res))
+      .catch(() => {});
+  }, []);
+
+  function toggleFriendShare(friendId: string) {
+    setForm((prev) => ({
+      ...prev,
+      sharedWith: prev.sharedWith.includes(friendId)
+        ? prev.sharedWith.filter((id) => id !== friendId)
+        : [...prev.sharedWith, friendId],
+    }));
+  }
 
   const update = useCallback(<K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -170,8 +202,10 @@ export function CreateMemoryForm() {
           location: locationGeo,
           location_name: form.locationName.trim() || null,
           cover_image: coverImageId,
+          visibility: form.visibility,
+          shared_with: form.visibility === "selected_friends" ? form.sharedWith : [],
           status: "published",
-        })
+        } as Record<string, unknown>)
       );
 
       // 4. Navigate to the new memory's thread page
@@ -206,7 +240,7 @@ export function CreateMemoryForm() {
       <form
         onSubmit={handleSubmit}
         id="create-memory-form"
-        className="space-y-10"
+        className="space-y-8 sm:space-y-10"
         aria-label="Create a new memory"
         noValidate
       >
@@ -216,7 +250,7 @@ export function CreateMemoryForm() {
             <label
               htmlFor="memory-title"
               className="block text-sm mb-2"
-              style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
+              style={{ color: "#c0b0a2", fontFamily: "var(--font-inter), sans-serif" }}
             >
               Title <span style={{ color: "#d96b52" }}>*</span>
             </label>
@@ -228,11 +262,10 @@ export function CreateMemoryForm() {
               placeholder="e.g. That midnight drive to the beach"
               value={form.title}
               onChange={(e) => update("title", e.target.value)}
-              className="w-full rounded-xl px-5 py-4 text-xl outline-none transition-all duration-200"
+              className="w-full rounded-xl px-4 py-3.5 text-lg sm:text-xl outline-none transition-all duration-200"
               style={{
                 ...inputStyle,
                 fontFamily: "var(--font-playfair), serif",
-                fontSize: "1.25rem",
               }}
               {...inputFocusHandlers}
             />
@@ -243,7 +276,7 @@ export function CreateMemoryForm() {
               <label
                 htmlFor="memory-date"
                 className="block text-sm mb-2"
-                style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
+                style={{ color: "#c0b0a2", fontFamily: "var(--font-inter), sans-serif" }}
               >
                 Date
               </label>
@@ -253,7 +286,7 @@ export function CreateMemoryForm() {
                 value={form.date}
                 max={new Date().toISOString().split("T")[0]}
                 onChange={(e) => update("date", e.target.value)}
-                className="w-full rounded-xl px-4 py-3 text-sm outline-none transition-all duration-200"
+                className="w-full rounded-xl px-4 min-h-[46px] text-base sm:text-sm outline-none transition-all duration-200"
                 style={{ ...inputStyle, colorScheme: "dark" }}
                 {...inputFocusHandlers}
               />
@@ -262,7 +295,7 @@ export function CreateMemoryForm() {
             <div>
               <p
                 className="block text-sm mb-2"
-                style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
+                style={{ color: "#c0b0a2", fontFamily: "var(--font-inter), sans-serif" }}
                 id="category-label"
               >
                 Category
@@ -275,16 +308,16 @@ export function CreateMemoryForm() {
                     id={`category-${value}`}
                     aria-pressed={form.category === value}
                     onClick={() => update("category", value)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200"
+                    className="flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-xs sm:text-sm font-medium transition-all duration-150 active:scale-95"
                     style={{
                       fontFamily: "var(--font-inter), sans-serif",
                       background:
                         form.category === value ? "linear-gradient(135deg, #c8a96e, #dba462)" : color,
-                      color: form.category === value ? "#1a1410" : "#c0b0a2",
+                      color: form.category === value ? "#1a1410" : "#ddd3cb",
                       border:
                         form.category === value
                           ? "1px solid transparent"
-                          : "1px solid rgba(200,169,110,0.15)",
+                          : "1px solid rgba(200,169,110,0.18)",
                       fontWeight: form.category === value ? 600 : 400,
                     }}
                   >
@@ -313,13 +346,13 @@ export function CreateMemoryForm() {
                 type="button"
                 onClick={() => update("memoryColor", c.value)}
                 aria-pressed={form.memoryColor === c.value}
-                className="px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200"
+                className="px-3.5 min-h-[40px] rounded-xl text-xs font-medium transition-all duration-150 active:scale-95"
                 style={{
                   background: c.chip,
                   border:
                     form.memoryColor === c.value
-                      ? "1px solid rgba(200,169,110,0.35)"
-                      : "1px solid rgba(200,169,110,0.12)",
+                      ? "1px solid rgba(200,169,110,0.45)"
+                      : "1px solid rgba(200,169,110,0.14)",
                   color: form.memoryColor === c.value ? "#f0ebe6" : c.text,
                   fontFamily: "var(--font-inter), sans-serif",
                 }}
@@ -337,11 +370,11 @@ export function CreateMemoryForm() {
                 value={customMemoryHex}
                 onChange={(e) => setCustomMemoryHex(e.target.value)}
                 placeholder="#RRGGBB"
-                className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl px-4 py-3 text-base sm:text-sm outline-none"
                 style={{
                   background: "rgba(26,20,16,0.55)",
-                  border: "1px solid rgba(200,169,110,0.15)",
-                  color: "#c0b0a2",
+                  border: "1px solid rgba(200,169,110,0.18)",
+                  color: "#f0ebe6",
                   fontFamily: "var(--font-inter), sans-serif",
                 }}
                 aria-label="Custom memory card color hex"
@@ -363,43 +396,43 @@ export function CreateMemoryForm() {
           />
 
           {form.coverPreview ? (
-            <div className="relative rounded-xl overflow-hidden" style={{ maxHeight: 320 }}>
-              <img
-                src={form.coverPreview}
-                alt="Cover preview"
-                className="w-full object-cover animate-develop"
-                style={{ maxHeight: 320 }}
-              />
-              <div
-                className="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity duration-200"
-                style={{ background: "rgba(26,20,16,0.6)" }}
-              >
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="px-4 py-2 rounded-lg text-sm font-medium"
-                    style={{
-                      background: "rgba(200,169,110,0.9)",
-                      color: "#1a1410",
-                      fontFamily: "var(--font-inter), sans-serif",
-                    }}
-                  >
-                    Change
-                  </button>
-                  <button
-                    type="button"
-                    onClick={removeCover}
-                    className="px-4 py-2 rounded-lg text-sm font-medium"
-                    style={{
-                      background: "rgba(192,77,51,0.8)",
-                      color: "#fff",
-                      fontFamily: "var(--font-inter), sans-serif",
-                    }}
-                  >
-                    Remove
-                  </button>
-                </div>
+            <div className="space-y-3">
+              <div className="relative rounded-2xl overflow-hidden" style={{ maxHeight: 320 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={form.coverPreview}
+                  alt="Cover preview"
+                  className="w-full object-cover animate-develop"
+                  style={{ maxHeight: 320 }}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="min-h-[44px] px-4 rounded-xl text-sm font-medium"
+                  style={{
+                    background: "rgba(200,169,110,0.18)",
+                    border: "1px solid rgba(200,169,110,0.3)",
+                    color: "#c8a96e",
+                    fontFamily: "var(--font-inter), sans-serif",
+                  }}
+                >
+                  Change Photo
+                </button>
+                <button
+                  type="button"
+                  onClick={removeCover}
+                  className="min-h-[44px] px-4 rounded-xl text-sm font-medium"
+                  style={{
+                    background: "rgba(192,77,51,0.16)",
+                    border: "1px solid rgba(192,77,51,0.3)",
+                    color: "#e8917a",
+                    fontFamily: "var(--font-inter), sans-serif",
+                  }}
+                >
+                  Remove
+                </button>
               </div>
             </div>
           ) : (
@@ -407,38 +440,141 @@ export function CreateMemoryForm() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               id="upload-cover-btn"
-              className="w-full rounded-xl py-14 flex flex-col items-center gap-3 transition-all duration-200 group"
+              className="w-full rounded-2xl py-10 sm:py-14 px-4 flex flex-col items-center gap-3 transition-all duration-200 active:scale-[0.99]"
               style={{
                 background: "rgba(45,36,25,0.4)",
-                border: "2px dashed rgba(200,169,110,0.2)",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = "rgba(200,169,110,0.4)";
-                e.currentTarget.style.background = "rgba(200,169,110,0.06)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = "rgba(200,169,110,0.2)";
-                e.currentTarget.style.background = "rgba(45,36,25,0.4)";
+                border: "2px dashed rgba(200,169,110,0.22)",
               }}
             >
-              <span className="text-4xl group-hover:scale-110 transition-transform duration-200" aria-hidden="true">
+              <span className="text-4xl" aria-hidden="true">
                 📷
               </span>
               <div className="text-center">
                 <p
                   className="text-sm font-medium"
-                  style={{ color: "#c0b0a2", fontFamily: "var(--font-inter), sans-serif" }}
+                  style={{ color: "#f0ebe6", fontFamily: "var(--font-inter), sans-serif" }}
                 >
-                  Drop a photo or click to upload
+                  Tap to choose a photo
                 </p>
                 <p
                   className="text-xs mt-1"
-                  style={{ color: "#5c4d37", fontFamily: "var(--font-inter), sans-serif" }}
+                  style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
                 >
                   JPG, PNG, WEBP — max 20MB
                 </p>
               </div>
             </button>
+          )}
+          <p
+            className="text-xs mt-3 leading-relaxed"
+            style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
+          >
+            {cloudStatus?.configured ? (
+              <>
+                ☁️ Uploads straight to your Cloudinary cloud (
+                <span style={{ color: "#c8a96e" }}>{cloudStatus.cloudName}</span>).
+              </>
+            ) : (
+              <>
+                ☁️ Using temporary session storage.{" "}
+                <Link href="/settings" className="underline" style={{ color: "#c8a96e" }}>
+                  Connect your Cloudinary account
+                </Link>{" "}
+                to store photos in your own cloud.
+              </>
+            )}
+          </p>
+        </Section>
+
+        {/* ── Section: Who Can See This ──────────────────────────────────────── */}
+        <Section title="Who Can See This" icon="🔐">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
+            {[
+              { value: "selected_friends" as const, label: "Selected Friends", icon: "👥" },
+              { value: "all_friends" as const, label: "All Friends", icon: "🌍" },
+              { value: "private" as const, label: "Only Me", icon: "🔒" },
+            ].map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => update("visibility", opt.value)}
+                aria-pressed={form.visibility === opt.value}
+                className="flex items-center justify-center gap-2 px-4 min-h-[46px] rounded-xl text-sm font-medium transition-all active:scale-[0.98]"
+                style={{
+                  background:
+                    form.visibility === opt.value
+                      ? "linear-gradient(135deg, #c8a96e, #dba462)"
+                      : "rgba(45,36,25,0.55)",
+                  color: form.visibility === opt.value ? "#1a1410" : "#ddd3cb",
+                  border:
+                    form.visibility === opt.value
+                      ? "1px solid transparent"
+                      : "1px solid rgba(200,169,110,0.18)",
+                  fontFamily: "var(--font-inter), sans-serif",
+                  fontWeight: form.visibility === opt.value ? 600 : 400,
+                }}
+              >
+                <span aria-hidden="true">{opt.icon}</span>
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {form.visibility === "selected_friends" && (
+            <div
+              className="rounded-2xl p-4"
+              style={{
+                background: "rgba(26,20,16,0.45)",
+                border: "1px solid rgba(200,169,110,0.14)",
+              }}
+            >
+              <p
+                className="text-xs mb-3"
+                style={{ color: "#c0b0a2", fontFamily: "var(--font-inter), sans-serif" }}
+              >
+                Pick which friends have access to this post &amp; its photos ({form.sharedWith.length}{" "}
+                selected):
+              </p>
+              {friends.length === 0 ? (
+                <p className="text-xs" style={{ color: "#9c8878" }}>
+                  No friends connected yet.{" "}
+                  <Link href="/friends" className="underline" style={{ color: "#c8a96e" }}>
+                    Add friends
+                  </Link>
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {friends.map((friend) => {
+                    const selected = form.sharedWith.includes(friend.id);
+                    const name =
+                      [friend.first_name, friend.last_name].filter(Boolean).join(" ") ||
+                      friend.email;
+                    return (
+                      <button
+                        key={friend.id}
+                        type="button"
+                        onClick={() => toggleFriendShare(friend.id)}
+                        aria-pressed={selected}
+                        className="px-3.5 min-h-[42px] rounded-xl text-xs sm:text-sm transition-all active:scale-95"
+                        style={{
+                          background: selected
+                            ? "rgba(85,122,77,0.3)"
+                            : "rgba(45,36,25,0.65)",
+                          border: selected
+                            ? "1px solid rgba(115,158,105,0.6)"
+                            : "1px solid rgba(200,169,110,0.16)",
+                          color: selected ? "#dde8d9" : "#c0b0a2",
+                          fontFamily: "var(--font-inter), sans-serif",
+                        }}
+                      >
+                        {selected ? "✓ " : "+ "}
+                        {name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           )}
         </Section>
 
@@ -448,7 +584,7 @@ export function CreateMemoryForm() {
             <label
               htmlFor="location-name"
               className="block text-sm mb-2"
-              style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
+              style={{ color: "#c0b0a2", fontFamily: "var(--font-inter), sans-serif" }}
             >
               Place name
             </label>
@@ -459,7 +595,7 @@ export function CreateMemoryForm() {
               placeholder="e.g. Turtle Lake, Wayanad"
               value={form.locationName}
               onChange={(e) => update("locationName", e.target.value)}
-              className="w-full rounded-xl px-4 py-3 text-sm outline-none transition-all duration-200"
+              className="w-full rounded-xl px-4 py-3 text-base sm:text-sm outline-none transition-all duration-200"
               style={inputStyle}
               {...inputFocusHandlers}
             />
@@ -471,22 +607,21 @@ export function CreateMemoryForm() {
         <Section title="Journal Entry" icon="📖">
           <textarea
             id="memory-description"
-            rows={7}
+            rows={6}
             placeholder="Write about this memory… what happened, how it felt, why it matters."
             value={form.description}
             onChange={(e) => update("description", e.target.value)}
-            className="w-full rounded-xl px-5 py-4 text-base leading-relaxed outline-none resize-y transition-all duration-200"
+            className="w-full rounded-xl px-4 py-3.5 text-base leading-relaxed outline-none resize-y transition-all duration-200"
             style={{
               ...inputStyle,
               fontFamily: "var(--font-playfair), serif",
-              fontSize: "1rem",
-              minHeight: 160,
+              minHeight: 150,
             }}
             {...inputFocusHandlers}
           />
           <p
             className="text-xs mt-2 text-right"
-            style={{ color: "#5c4d37", fontFamily: "var(--font-inter), sans-serif" }}
+            style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
           >
             {form.description.length} characters
           </p>
@@ -499,7 +634,7 @@ export function CreateMemoryForm() {
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="px-5 py-4 rounded-xl text-sm"
+              className="px-4 py-3.5 rounded-xl text-sm"
               style={{
                 background: "rgba(192,77,51,0.1)",
                 border: "1px solid rgba(192,77,51,0.25)",
@@ -515,24 +650,18 @@ export function CreateMemoryForm() {
         </AnimatePresence>
 
         {/* ── Submit ──────────────────────────────────────────────────────────── */}
-        <div className="flex gap-4 pt-4">
+        <div className="pt-2">
           <button
             type="submit"
             id="create-memory-submit"
             disabled={!canSubmit}
-            className="flex-1 py-4 rounded-xl font-semibold text-base transition-all duration-200"
+            className="w-full min-h-[52px] rounded-xl font-semibold text-base transition-all duration-150 active:scale-[0.98]"
             style={{
               background: canSubmit ? "linear-gradient(135deg, #c8a96e, #dba462)" : "rgba(200,169,110,0.25)",
               color: canSubmit ? "#1a1410" : "#5c4d37",
               fontFamily: "var(--font-inter), sans-serif",
               cursor: canSubmit ? "pointer" : "not-allowed",
               boxShadow: canSubmit ? "0 4px 20px rgba(200,169,110,0.2)" : "none",
-            }}
-            onMouseEnter={(e) => {
-              if (canSubmit) e.currentTarget.style.transform = "translateY(-2px)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = "translateY(0)";
             }}
           >
             {isSubmitting ? (

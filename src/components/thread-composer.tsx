@@ -4,7 +4,7 @@ import {
   useState, useRef, useCallback, type ChangeEvent, type FormEvent,
 } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { directus, createItem, uploadFiles } from "@/lib/directus";
+import { directus, createItem, uploadFiles, type DirectusUser } from "@/lib/directus";
 import { VoiceRecorder } from "@/components/voice-recorder";
 
 type EntryType = "text" | "voice" | "photo" | "video" | "reaction";
@@ -16,9 +16,10 @@ const QUICK_REACTIONS = ["❤️", "😂", "😮", "😭", "🔥", "✨", "🎉"
 type Props = {
   memoryId: string;
   onEntryAdded?: () => void;
+  audienceUsers?: DirectusUser[];
 };
 
-export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
+export function ThreadComposer({ memoryId, onEntryAdded, audienceUsers = [] }: Props) {
   const [type, setType] = useState<EntryType>("text");
   const STICKY_COLORS: { value: StickyColor; label: string; chip: string }[] = [
     { value: "sand", label: "Sand", chip: "rgba(200,169,110,0.22)" },
@@ -41,6 +42,7 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
   const [isFuture, setIsFuture] = useState(false);
   const [unlockDate, setUnlockDate] = useState("");
+  const [allowedUserIds, setAllowedUserIds] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -58,6 +60,7 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
     setPhotoMax(4);
     setIsFuture(false);
     setUnlockDate("");
+    setAllowedUserIds([]);
     setError(null);
     setIsExpanded(false);
   }, [photoPreviews]);
@@ -113,13 +116,14 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
         createItem("thread_entries", {
           memory_id: memoryId,
           type,
-          content: type === "text" || type === "reaction" ? (text || null) : null,
+          content: type === "text" || type === "reaction" || type === "photo" || type === "video" ? (text || null) : null,
           voice_note: voiceNoteId,
           photos: photoIds,
           sticky_color: stickyValue,
           is_future_message: isFuture,
           unlock_date: isFuture && unlockDate ? new Date(unlockDate).toISOString() : null,
-        })
+          allowed_user_ids: allowedUserIds.length > 0 ? allowedUserIds : null,
+        } as Record<string, unknown>)
       );
 
       reset();
@@ -208,7 +212,7 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden"
+            className="overflow-y-auto max-h-[62dvh]"
           >
             <div className="px-4 pt-4 pb-2">
               {/* Text input */}
@@ -219,10 +223,10 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                   onChange={(e) => setText(e.target.value)}
                   placeholder="Add to the thread…"
                   rows={3}
-                  className="w-full rounded-xl px-4 py-3 text-sm leading-relaxed outline-none resize-none transition-all duration-200"
+                  className="w-full rounded-xl px-4 py-3 text-base sm:text-sm leading-relaxed outline-none resize-none transition-all duration-200 mb-3"
                   style={{
                     background: "rgba(45,36,25,0.6)",
-                    border: "1px solid rgba(200,169,110,0.15)",
+                    border: "1px solid rgba(200,169,110,0.18)",
                     color: "#f0ebe6",
                     fontFamily: "var(--font-playfair), serif",
                   }}
@@ -231,18 +235,19 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                     e.currentTarget.style.boxShadow = "0 0 0 2px rgba(200,169,110,0.1)";
                   }}
                   onBlur={(e) => {
-                    e.currentTarget.style.borderColor = "rgba(200,169,110,0.15)";
+                    e.currentTarget.style.borderColor = "rgba(200,169,110,0.18)";
                     e.currentTarget.style.boxShadow = "none";
                   }}
-                  autoFocus
                 />
               )}
 
               {/* Voice recorder */}
               {type === "voice" && (
-                <VoiceRecorder
-                  onRecorded={(blob) => setVoiceBlob(blob)}
-                />
+                <div className="mb-3">
+                  <VoiceRecorder
+                    onRecorded={(blob) => setVoiceBlob(blob)}
+                  />
+                </div>
               )}
 
               {/* Sticky note customization */}
@@ -254,19 +259,19 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                   >
                     Sticky note color
                   </p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
                     {STICKY_COLORS.map((c) => (
                       <button
                         key={c.value}
                         type="button"
                         onClick={() => setStickyColor(c.value)}
                         aria-pressed={stickyColor === c.value}
-                        className="px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200"
+                        className="px-3.5 min-h-[38px] rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition-all duration-150"
                         style={{
                           background: c.chip,
                           border:
                             stickyColor === c.value
-                              ? "1px solid rgba(200,169,110,0.35)"
+                              ? "1px solid rgba(200,169,110,0.45)"
                               : "1px solid rgba(200,169,110,0.12)",
                           color: stickyColor === c.value ? "#f0ebe6" : "#c0b0a2",
                           fontFamily: "var(--font-inter), sans-serif",
@@ -279,12 +284,12 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                       type="button"
                       onClick={() => setStickyColor("custom")}
                       aria-pressed={stickyColor === "custom"}
-                      className="px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200"
+                      className="px-3.5 min-h-[38px] rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition-all duration-150"
                       style={{
                         background: "rgba(45,36,25,0.4)",
                         border:
                           stickyColor === "custom"
-                            ? "1px solid rgba(200,169,110,0.35)"
+                            ? "1px solid rgba(200,169,110,0.45)"
                             : "1px solid rgba(200,169,110,0.12)",
                         color: stickyColor === "custom" ? "#f0ebe6" : "#c0b0a2",
                         fontFamily: "var(--font-inter), sans-serif",
@@ -300,11 +305,11 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                       value={customStickyHex}
                       onChange={(e) => setCustomStickyHex(e.target.value)}
                       placeholder="#RRGGBB"
-                      className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                      className="w-full rounded-xl px-3.5 py-2.5 text-base sm:text-sm outline-none"
                       style={{
-                        background: "rgba(45,36,25,0.4)",
-                        border: "1px solid rgba(200,169,110,0.12)",
-                        color: "#c0b0a2",
+                        background: "rgba(45,36,25,0.45)",
+                        border: "1px solid rgba(200,169,110,0.15)",
+                        color: "#f0ebe6",
                         fontFamily: "var(--font-inter), sans-serif",
                       }}
                       aria-label="Custom sticky color hex"
@@ -315,29 +320,29 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
 
               {/* Photo upload */}
               {type === "photo" && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-4">
+                <div className="space-y-3 mb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs" style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}>
-                      How many images
+                      Max photos
                     </p>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       {[1, 2, 3, 4, 5, 6].map((n) => (
                         <button
                           key={n}
                           type="button"
                           onClick={() => setPhotoMax(n)}
                           aria-pressed={photoMax === n}
-                          className="px-2.5 py-1 rounded-full text-xs font-medium"
+                          className="min-w-[36px] min-h-[36px] rounded-xl text-xs font-medium"
                           style={{
                             background:
                               photoMax === n
-                                ? "rgba(200,169,110,0.18)"
+                                ? "rgba(200,169,110,0.2)"
                                 : "rgba(45,36,25,0.5)",
                             border:
                               photoMax === n
-                                ? "1px solid rgba(200,169,110,0.35)"
+                                ? "1px solid rgba(200,169,110,0.4)"
                                 : "1px solid rgba(200,169,110,0.12)",
-                            color: photoMax === n ? "#c8a96e" : "#7a6650",
+                            color: photoMax === n ? "#c8a96e" : "#9c8878",
                             fontFamily: "var(--font-inter), sans-serif",
                           }}
                         >
@@ -361,11 +366,11 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                     <button
                       type="button"
                       onClick={() => photoInputRef.current?.click()}
-                      className="w-full py-8 rounded-xl flex flex-col items-center gap-2 transition-all duration-200"
+                      className="w-full py-7 rounded-xl flex flex-col items-center gap-2 transition-all duration-200 active:scale-[0.99]"
                       style={{
                         background: "rgba(45,36,25,0.4)",
-                        border: "2px dashed rgba(200,169,110,0.2)",
-                        color: "#7a6650",
+                        border: "2px dashed rgba(200,169,110,0.22)",
+                        color: "#c0b0a2",
                         fontFamily: "var(--font-inter), sans-serif",
                       }}
                     >
@@ -373,7 +378,7 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                       <span className="text-sm">Tap to choose photos (up to {photoMax})</span>
                     </button>
                   ) : (
-                    <div className="grid grid-cols-4 gap-2">
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                       {photoPreviews.map((url, i) => (
                         <div key={url} className="relative aspect-square rounded-lg overflow-hidden">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -382,8 +387,8 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                             type="button"
                             onClick={() => removePhoto(i)}
                             aria-label={`Remove photo ${i + 1}`}
-                            className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full flex items-center justify-center text-xs"
-                            style={{ background: "rgba(26,20,16,0.8)", color: "#f0ebe6" }}
+                            className="absolute top-1 right-1 w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold"
+                            style={{ background: "rgba(26,20,16,0.85)", color: "#f0ebe6" }}
                           >
                             ×
                           </button>
@@ -397,7 +402,7 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                           style={{
                             background: "rgba(45,36,25,0.4)",
                             border: "2px dashed rgba(200,169,110,0.2)",
-                            color: "#5c4d37",
+                            color: "#9c8878",
                           }}
                           aria-label="Add more photos"
                         >
@@ -406,18 +411,17 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                       )}
                     </div>
                   )}
-                  {/* Optional caption */}
                   <input
                     id="thread-photo-caption"
                     type="text"
                     placeholder="Add a caption (optional)"
                     value={text}
                     onChange={(e) => setText(e.target.value)}
-                    className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                    className="w-full rounded-xl px-3.5 py-2.5 text-base sm:text-sm outline-none"
                     style={{
-                      background: "rgba(45,36,25,0.4)",
-                      border: "1px solid rgba(200,169,110,0.12)",
-                      color: "#c0b0a2",
+                      background: "rgba(45,36,25,0.45)",
+                      border: "1px solid rgba(200,169,110,0.15)",
+                      color: "#f0ebe6",
                       fontFamily: "var(--font-inter), sans-serif",
                     }}
                   />
@@ -426,7 +430,7 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
 
               {/* Video upload */}
               {type === "video" && (
-                <div className="space-y-3">
+                <div className="space-y-3 mb-2">
                   <input
                     ref={photoInputRef}
                     id="thread-video-input"
@@ -440,11 +444,11 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                     <button
                       type="button"
                       onClick={() => photoInputRef.current?.click()}
-                      className="w-full py-8 rounded-xl flex flex-col items-center gap-2 transition-all duration-200"
+                      className="w-full py-7 rounded-xl flex flex-col items-center gap-2 transition-all duration-200 active:scale-[0.99]"
                       style={{
                         background: "rgba(45,36,25,0.4)",
-                        border: "2px dashed rgba(200,169,110,0.2)",
-                        color: "#7a6650",
+                        border: "2px dashed rgba(200,169,110,0.22)",
+                        color: "#c0b0a2",
                         fontFamily: "var(--font-inter), sans-serif",
                       }}
                     >
@@ -458,25 +462,24 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                         type="button"
                         onClick={() => removePhoto(0)}
                         aria-label="Remove video"
-                        className="absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold shadow-lg transition-transform hover:scale-110"
-                        style={{ background: "rgba(220,53,69,0.9)", color: "#fff" }}
+                        className="absolute top-2 right-2 w-9 h-9 rounded-full flex items-center justify-center text-base font-bold shadow-lg"
+                        style={{ background: "rgba(192,77,51,0.92)", color: "#fff" }}
                       >
                         ×
                       </button>
                     </div>
                   )}
-                  {/* Optional caption */}
                   <input
                     id="thread-video-caption"
                     type="text"
                     placeholder="Add a caption (optional)"
                     value={text}
                     onChange={(e) => setText(e.target.value)}
-                    className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                    className="w-full rounded-xl px-3.5 py-2.5 text-base sm:text-sm outline-none"
                     style={{
-                      background: "rgba(45,36,25,0.4)",
-                      border: "1px solid rgba(200,169,110,0.12)",
-                      color: "#c0b0a2",
+                      background: "rgba(45,36,25,0.45)",
+                      border: "1px solid rgba(200,169,110,0.15)",
+                      color: "#f0ebe6",
                       fontFamily: "var(--font-inter), sans-serif",
                     }}
                   />
@@ -486,7 +489,7 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
               {/* Reaction grid */}
               {type === "reaction" && (
                 <div
-                  className="grid grid-cols-5 gap-2"
+                  className="grid grid-cols-5 gap-2 pb-1"
                   role="group"
                   aria-label="Choose a reaction"
                 >
@@ -494,12 +497,11 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                     <motion.button
                       key={emoji}
                       id={`reaction-${emoji.codePointAt(0)}`}
-                      whileHover={{ scale: 1.3 }}
                       whileTap={{ scale: 0.9 }}
                       onClick={() => handleReaction(emoji)}
                       disabled={isSubmitting}
-                      className="text-2xl py-2 rounded-xl transition-colors"
-                      style={{ background: "rgba(45,36,25,0.5)" }}
+                      className="text-2xl min-h-[48px] rounded-xl transition-colors"
+                      style={{ background: "rgba(45,36,25,0.55)" }}
                       aria-label={`React with ${emoji}`}
                     >
                       {emoji}
@@ -510,26 +512,26 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
 
               {/* Future message toggle */}
               {type !== "reaction" && (
-                <div className="mt-3 flex items-center justify-between">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     id="future-message-toggle"
                     onClick={() => setIsFuture(!isFuture)}
-                    className="flex items-center gap-2 text-xs transition-colors"
+                    className="flex items-center gap-2 min-h-[40px] text-xs transition-colors"
                     style={{
-                      color: isFuture ? "#c8a96e" : "#5c4d37",
+                      color: isFuture ? "#c8a96e" : "#9c8878",
                       fontFamily: "var(--font-inter), sans-serif",
                     }}
                     aria-pressed={isFuture}
                   >
                     <div
-                      className="w-8 h-4 rounded-full flex items-center transition-all duration-200 px-0.5"
+                      className="w-9 h-5 rounded-full flex items-center transition-all duration-200 px-0.5"
                       style={{
-                        background: isFuture ? "#c8a96e" : "rgba(200,169,110,0.15)",
+                        background: isFuture ? "#c8a96e" : "rgba(200,169,110,0.18)",
                       }}
                     >
                       <div
-                        className="w-3 h-3 rounded-full bg-white transition-transform duration-200"
+                        className="w-4 h-4 rounded-full bg-white transition-transform duration-200"
                         style={{ transform: isFuture ? "translateX(16px)" : "translateX(0)" }}
                       />
                     </div>
@@ -543,10 +545,10 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                       min={minDateStr}
                       value={unlockDate}
                       onChange={(e) => setUnlockDate(e.target.value)}
-                      className="text-xs rounded-lg px-2 py-1 outline-none"
+                      className="text-sm rounded-xl px-3 min-h-[40px] outline-none"
                       style={{
-                        background: "rgba(45,36,25,0.6)",
-                        border: "1px solid rgba(200,169,110,0.2)",
+                        background: "rgba(45,36,25,0.65)",
+                        border: "1px solid rgba(200,169,110,0.22)",
                         color: "#c8a96e",
                         colorScheme: "dark",
                         fontFamily: "var(--font-inter), sans-serif",
@@ -557,61 +559,101 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
                   )}
                 </div>
               )}
+
+              {/* Optional per-entry/asset friend restriction */}
+              {type !== "reaction" && audienceUsers.length > 0 && (
+                <div className="mt-3 pt-3" style={{ borderTop: "1px solid rgba(200,169,110,0.1)" }}>
+                  <p
+                    className="text-xs mb-2"
+                    style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
+                  >
+                    🔐 Asset access (optional — leave unselected for everyone in this memory):
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {audienceUsers.map((u) => {
+                      const active = allowedUserIds.includes(u.id);
+                      const label = u.first_name || u.email.split("@")[0];
+                      return (
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() =>
+                            setAllowedUserIds((prev) =>
+                              prev.includes(u.id) ? prev.filter((id) => id !== u.id) : [...prev, u.id]
+                            )
+                          }
+                          className="px-3 min-h-[38px] rounded-xl text-xs transition-all"
+                          style={{
+                            background: active ? "rgba(85,122,77,0.3)" : "rgba(45,36,25,0.55)",
+                            border: active
+                              ? "1px solid rgba(115,158,105,0.55)"
+                              : "1px solid rgba(200,169,110,0.14)",
+                            color: active ? "#dde8d9" : "#c0b0a2",
+                            fontFamily: "var(--font-inter), sans-serif",
+                          }}
+                        >
+                          {active ? "✓ " : ""}
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* ── Bottom bar ───────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-2 px-4 py-3">
+      <div className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
         {/* Type selector buttons */}
-        {(["text", "voice", "photo", "video", "reaction"] as EntryType[]).map((t) => {
-          const icons: Record<EntryType, string> = {
-            text: "✍️", voice: "🎙️", photo: "📷", video: "🎥", reaction: "❤️",
-          };
-          const labels: Record<EntryType, string> = {
-            text: "Text", voice: "Voice", photo: "Photo", video: "Video", reaction: "React",
-          };
-          const isActive = type === t && isExpanded;
-          return (
-            <button
-              key={t}
-              id={`composer-${t}-btn`}
-              type="button"
-              onClick={() => {
-                setType(t);
-                setIsExpanded(type !== t || !isExpanded);
-              }}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs transition-all duration-200"
-              style={{
-                background: isActive
-                  ? "rgba(200,169,110,0.18)"
-                  : "rgba(45,36,25,0.5)",
-                color: isActive ? "#c8a96e" : "#7a6650",
-                fontFamily: "var(--font-inter), sans-serif",
-                border: `1px solid ${isActive ? "rgba(200,169,110,0.3)" : "transparent"}`,
-              }}
-              aria-label={`${labels[t]} entry`}
-              aria-pressed={isActive}
-            >
-              <span aria-hidden="true">{icons[t]}</span>
-              <span className="hidden sm:inline">{labels[t]}</span>
-            </button>
-          );
-        })}
-
-        {/* Spacer */}
-        <div className="flex-1" />
+        <div className="flex items-center gap-1 sm:gap-2 flex-1 min-w-0">
+          {(["text", "voice", "photo", "video", "reaction"] as EntryType[]).map((t) => {
+            const icons: Record<EntryType, string> = {
+              text: "✍️", voice: "🎙️", photo: "📷", video: "🎥", reaction: "❤️",
+            };
+            const labels: Record<EntryType, string> = {
+              text: "Text", voice: "Voice", photo: "Photo", video: "Video", reaction: "React",
+            };
+            const isActive = type === t && isExpanded;
+            return (
+              <button
+                key={t}
+                id={`composer-${t}-btn`}
+                type="button"
+                onClick={() => {
+                  setType(t);
+                  setIsExpanded(type !== t || !isExpanded);
+                }}
+                className="flex-1 sm:flex-initial flex items-center justify-center gap-1 px-2 sm:px-3 min-h-[44px] rounded-xl text-xs transition-all duration-150 active:scale-95"
+                style={{
+                  background: isActive
+                    ? "rgba(200,169,110,0.2)"
+                    : "rgba(45,36,25,0.55)",
+                  color: isActive ? "#c8a96e" : "#c0b0a2",
+                  fontFamily: "var(--font-inter), sans-serif",
+                  border: `1px solid ${isActive ? "rgba(200,169,110,0.35)" : "transparent"}`,
+                }}
+                aria-label={`${labels[t]} entry`}
+                aria-pressed={isActive}
+              >
+                <span className="text-base sm:text-sm" aria-hidden="true">{icons[t]}</span>
+                <span className="hidden sm:inline">{labels[t]}</span>
+              </button>
+            );
+          })}
+        </div>
 
         {/* Cancel / Submit */}
         {isExpanded && type !== "reaction" && (
-          <>
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={reset}
-              className="px-3 py-1.5 rounded-full text-xs"
+              className="px-3 min-h-[44px] rounded-xl text-xs"
               style={{
-                color: "#5c4d37",
+                color: "#9c8878",
                 fontFamily: "var(--font-inter), sans-serif",
               }}
             >
@@ -623,7 +665,7 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
               whileTap={{ scale: 0.94 }}
               onClick={handleSubmit}
               disabled={!canSubmit}
-              className="px-4 py-1.5 rounded-full text-xs font-semibold transition-all duration-200"
+              className="px-4 min-h-[44px] rounded-xl text-xs font-semibold transition-all duration-150 whitespace-nowrap"
               style={{
                 background: canSubmit
                   ? "linear-gradient(135deg, #c8a96e, #dba462)"
@@ -636,7 +678,7 @@ export function ThreadComposer({ memoryId, onEntryAdded }: Props) {
             >
               {isSubmitting ? "Posting…" : "Post →"}
             </motion.button>
-          </>
+          </div>
         )}
       </div>
     </div>
