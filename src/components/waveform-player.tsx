@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { motion } from "framer-motion";
+import { Mic } from "lucide-react";
 import type WaveSurferType from "wavesurfer.js";
 
 type WaveformPlayerProps = {
@@ -103,7 +104,8 @@ export function WaveformPlayer({ src, label = "Voice note" }: WaveformPlayerProp
         role="region"
         aria-label={label}
       >
-        <span aria-hidden="true">🎙️</span> Voice note
+        <Mic className="w-4 h-4 text-[#c8a96e]" aria-hidden="true" />
+        <span>Voice note</span>
         <a
           href={src}
           target="_blank"

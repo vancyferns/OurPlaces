@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { KeepslyMark } from "@/components/keepsly-logo";
 
 function SignupForm() {
   const { login } = useAuth();
@@ -218,10 +219,9 @@ function SignupForm() {
         className="w-full min-h-[48px] rounded-xl font-semibold text-sm transition-transform duration-150 active:scale-[0.98] mt-2"
         style={{
           background: isPending
-            ? "rgba(200,169,110,0.4)"
-            : "linear-gradient(135deg, #c8a96e, #dba462)",
-          color: "#1a1410",
-          fontFamily: "var(--font-inter), sans-serif",
+            ? "rgba(242,169,59,0.4)"
+            : "linear-gradient(135deg, #F2A93B, #E85D3F)",
+          color: "#130E0B",
           cursor: isPending ? "not-allowed" : "pointer",
         }}
       >
@@ -251,18 +251,15 @@ export default function SignupPage() {
       <div
         className="rounded-2xl p-5 sm:p-8"
         style={{
-          background: "rgba(45,36,25,0.75)",
+          background: "rgba(34,25,19,0.85)",
           backdropFilter: "blur(24px)",
           WebkitBackdropFilter: "blur(24px)",
-          border: "1px solid rgba(200,169,110,0.18)",
-          boxShadow: "0 24px 60px rgba(0,0,0,0.5)",
+          border: "1px solid rgba(242,169,59,0.22)",
+          boxShadow: "0 24px 60px rgba(0,0,0,0.55)",
         }}
       >
-        <div
-          className="text-4xl sm:text-5xl text-center mb-4 sm:mb-6"
-          aria-hidden="true"
-        >
-          ✍️
+        <div className="flex justify-center mb-4 sm:mb-5" aria-hidden="true">
+          <KeepslyMark size={52} />
         </div>
 
         <h1
@@ -273,7 +270,7 @@ export default function SignupPage() {
             fontWeight: 700,
           }}
         >
-          Join Our Places
+          Join Keepsly
         </h1>
         <p
           className="text-center text-sm mb-6 sm:mb-8"
@@ -293,8 +290,7 @@ export default function SignupPage() {
           </p>
           <Link
             href="/login"
-            className="inline-flex items-center min-h-[40px] px-3 text-sm font-semibold hover:underline"
-            style={{ color: "#c8a96e", fontFamily: "var(--font-inter), sans-serif" }}
+            className="inline-flex items-center min-h-[40px] px-3 text-sm font-semibold text-[#F2A93B] hover:underline"
           >
             Sign In Instead
           </Link>

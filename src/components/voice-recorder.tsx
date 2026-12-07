@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { CheckCircle2, Mic, Square } from "lucide-react";
 
 type VoiceRecorderProps = {
   /** Called with the recorded audio Blob when recording stops */
@@ -24,21 +25,29 @@ export function VoiceRecorder({ onRecorded }: VoiceRecorderProps) {
   // Max 3 minutes
   const MAX_SECONDS = 180;
 
-  useEffect(() => {
-    return () => {
-      stopEverything();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  function stopEverything() {
+  const stopEverything = useCallback(() => {
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
-  }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopEverything();
+    };
+  }, [stopEverything]);
+
+  const stopRecording = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    mediaRecorderRef.current?.stop();
+    setState("done");
+  }, []);
 
   const startRecording = useCallback(async () => {
     setError(null);
@@ -68,7 +77,7 @@ export function VoiceRecorder({ onRecorded }: VoiceRecorderProps) {
         stopEverything();
       };
 
-      recorder.start(250); // collect chunks every 250ms
+      recorder.start(250);
       setState("recording");
       setElapsed(0);
 
@@ -84,16 +93,7 @@ export function VoiceRecorder({ onRecorded }: VoiceRecorderProps) {
     } catch {
       setError("Microphone access denied. Please allow mic permissions.");
     }
-  }, [onRecorded]);
-
-  const stopRecording = useCallback(() => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    mediaRecorderRef.current?.stop();
-    setState("done");
-  }, []);
+  }, [onRecorded, stopEverything, stopRecording]);
 
   const discard = useCallback(() => {
     stopEverything();
@@ -102,7 +102,7 @@ export function VoiceRecorder({ onRecorded }: VoiceRecorderProps) {
     setState("idle");
     setElapsed(0);
     chunksRef.current = [];
-  }, [previewUrl]);
+  }, [previewUrl, stopEverything]);
 
   const formatTime = (s: number) =>
     `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -146,17 +146,18 @@ export function VoiceRecorder({ onRecorded }: VoiceRecorderProps) {
           >
             <motion.button
               id="start-recording-btn"
+              type="button"
               whileHover={{ scale: 1.08 }}
               whileTap={{ scale: 0.94 }}
               onClick={startRecording}
-              className="w-16 h-16 rounded-full flex items-center justify-center text-2xl"
+              className="w-16 h-16 rounded-full flex items-center justify-center text-[#130E0B]"
               style={{
-                background: "linear-gradient(135deg, #c8a96e, #dba462)",
-                boxShadow: "0 4px 20px rgba(200,169,110,0.3)",
+                background: "linear-gradient(135deg, #F2A93B, #E85D3F)",
+                boxShadow: "0 4px 20px rgba(242,169,59,0.3)",
               }}
               aria-label="Start recording"
             >
-              🎙️
+              <Mic className="w-6 h-6" aria-hidden="true" />
             </motion.button>
             <p
               className="text-xs"
@@ -185,10 +186,10 @@ export function VoiceRecorder({ onRecorded }: VoiceRecorderProps) {
                 style={{ background: "rgba(192,77,51,0.4)" }}
               />
               <div
-                className="relative w-16 h-16 rounded-full flex items-center justify-center text-2xl"
+                className="relative w-16 h-16 rounded-full flex items-center justify-center text-[#F7F1E8]"
                 style={{ background: "#8b3a2f" }}
               >
-                🎙️
+                <Mic className="w-6 h-6" aria-hidden="true" />
               </div>
             </div>
 
@@ -218,8 +219,9 @@ export function VoiceRecorder({ onRecorded }: VoiceRecorderProps) {
             {/* Stop button */}
             <button
               id="stop-recording-btn"
+              type="button"
               onClick={stopRecording}
-              className="px-5 py-2 rounded-full text-sm font-medium"
+              className="inline-flex items-center gap-1.5 px-5 min-h-[44px] rounded-full text-sm font-medium"
               style={{
                 background: "rgba(192,77,51,0.2)",
                 border: "1px solid rgba(192,77,51,0.4)",
@@ -228,7 +230,8 @@ export function VoiceRecorder({ onRecorded }: VoiceRecorderProps) {
               }}
               aria-label="Stop recording"
             >
-              ■ Stop
+              <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+              <span>Stop</span>
             </button>
           </motion.div>
         )}
@@ -243,7 +246,7 @@ export function VoiceRecorder({ onRecorded }: VoiceRecorderProps) {
             className="space-y-3"
           >
             <div className="flex items-center gap-3">
-              <span className="text-2xl" aria-hidden="true">✅</span>
+              <CheckCircle2 className="w-6 h-6 text-[#6E9F66] shrink-0" aria-hidden="true" />
               <div>
                 <p
                   className="text-sm font-medium"

@@ -3,7 +3,8 @@ import {
   getSessionUser,
   getStore,
   canAccessMemory,
-  toPublicUser,
+  getGalleryFramesForUser,
+  hydrateMemoryForUser,
   verifyMutationOrigin,
   type VisibilityMode,
 } from "@/lib/server-store";
@@ -32,18 +33,11 @@ export async function GET(
     );
   }
 
-  const creator = store.users.get(memory.created_by);
-  const sharedUsers = memory.shared_with
-    .map((uid) => store.users.get(uid))
-    .filter((u): u is NonNullable<typeof u> => Boolean(u))
-    .map(toPublicUser);
-
   return NextResponse.json(
     {
       data: {
-        ...memory,
-        created_by: creator ? toPublicUser(creator) : memory.created_by,
-        tagged_friends: sharedUsers,
+        ...hydrateMemoryForUser(memory, user.id),
+        frames: getGalleryFramesForUser(memory, user.id),
       },
     },
     { status: 200 }
@@ -73,7 +67,7 @@ export async function PATCH(
 
   if (memory.created_by !== user.id) {
     return NextResponse.json(
-      { error: "Only the memory creator can change sharing permissions." },
+      { error: "Only the gallery owner can change sharing and privacy rules." },
       { status: 403 }
     );
   }
@@ -81,7 +75,11 @@ export async function PATCH(
   try {
     const body = (await request.json()) as {
       visibility?: VisibilityMode;
+      collaborators?: string[];
+      viewers?: string[];
       shared_with?: string[];
+      allow_downloads?: boolean;
+      allow_reshare?: boolean;
     };
 
     if (
@@ -92,30 +90,61 @@ export async function PATCH(
       memory.visibility = body.visibility;
     }
 
-    if (Array.isArray(body.shared_with)) {
-      memory.shared_with = body.shared_with.filter(
-        (uid) => typeof uid === "string" && store.users.has(uid) && uid !== user.id
-      );
+    const filterValid = (arr: unknown) =>
+      Array.isArray(arr)
+        ? Array.from(
+            new Set(
+              arr.filter(
+                (uid): uid is string =>
+                  typeof uid === "string" && store.users.has(uid) && uid !== user.id
+              )
+            )
+          )
+        : null;
+
+    const nextCollaborators = filterValid(body.collaborators);
+    if (nextCollaborators !== null) {
+      memory.collaborators = memory.visibility === "private" ? [] : nextCollaborators;
     }
 
-    if (memory.visibility !== "selected_friends") {
-      memory.shared_with = [];
+    const nextViewers = filterValid(body.viewers);
+    if (nextViewers !== null) {
+      const collabSet = new Set(memory.collaborators);
+      memory.viewers =
+        memory.visibility === "selected_friends"
+          ? nextViewers.filter((uid) => !collabSet.has(uid))
+          : [];
+    } else if (Array.isArray(body.shared_with)) {
+      const collabSet = new Set(memory.collaborators);
+      memory.viewers =
+        memory.visibility === "selected_friends"
+          ? (filterValid(body.shared_with) ?? []).filter((uid) => !collabSet.has(uid))
+          : [];
+    }
+
+    if (memory.visibility === "private") {
+      memory.collaborators = [];
+      memory.viewers = [];
+    } else if (memory.visibility === "all_friends") {
+      memory.viewers = [];
+    }
+
+    memory.shared_with = Array.from(new Set([...memory.collaborators, ...memory.viewers]));
+
+    if (typeof body.allow_downloads === "boolean") {
+      memory.allow_downloads = body.allow_downloads;
+    }
+    if (typeof body.allow_reshare === "boolean") {
+      memory.allow_reshare = body.allow_reshare;
     }
 
     memory.date_updated = new Date().toISOString();
 
-    const creator = store.users.get(memory.created_by);
-    const sharedUsers = memory.shared_with
-      .map((uid) => store.users.get(uid))
-      .filter((u): u is NonNullable<typeof u> => Boolean(u))
-      .map(toPublicUser);
-
     return NextResponse.json(
       {
         data: {
-          ...memory,
-          created_by: creator ? toPublicUser(creator) : memory.created_by,
-          tagged_friends: sharedUsers,
+          ...hydrateMemoryForUser(memory, user.id),
+          frames: getGalleryFramesForUser(memory, user.id),
         },
       },
       { status: 200 }

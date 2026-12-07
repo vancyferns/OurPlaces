@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { KeepslyMark } from "@/components/keepsly-logo";
 
 // ─── Inner form — needs Suspense because it calls useSearchParams ─────────────
 
@@ -141,10 +142,9 @@ function LoginForm() {
         className="w-full min-h-[48px] rounded-xl font-semibold text-sm transition-transform duration-150 active:scale-[0.98] mt-2"
         style={{
           background: isPending
-            ? "rgba(200,169,110,0.4)"
-            : "linear-gradient(135deg, #c8a96e, #dba462)",
-          color: "#1a1410",
-          fontFamily: "var(--font-inter), sans-serif",
+            ? "rgba(242,169,59,0.4)"
+            : "linear-gradient(135deg, #F2A93B, #E85D3F)",
+          color: "#130E0B",
           cursor: isPending ? "not-allowed" : "pointer",
         }}
       >
@@ -171,11 +171,11 @@ function LoginForm() {
         </p>
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-center gap-2">
           {[
-            { name: "Maya", email: "maya@ourplaces.app", tag: "owner" },
-            { name: "Arjun", email: "arjun@ourplaces.app", tag: "in Goa" },
-            { name: "Zara", email: "zara@ourplaces.app", tag: "in Goa" },
-            { name: "Kabir", email: "kabir@ourplaces.app", tag: "excluded" },
-            { name: "Elena", email: "elena@ourplaces.app", tag: "excluded" },
+            { name: "Maya", email: "maya@keepsly.app", tag: "owner" },
+            { name: "Arjun", email: "arjun@keepsly.app", tag: "collab" },
+            { name: "Zara", email: "zara@keepsly.app", tag: "viewer" },
+            { name: "Kabir", email: "kabir@keepsly.app", tag: "excluded" },
+            { name: "Elena", email: "elena@keepsly.app", tag: "excluded" },
           ].map((friend) => (
             <button
               key={friend.email}
@@ -185,7 +185,7 @@ function LoginForm() {
                 setError("");
                 setIsPending(true);
                 try {
-                  await login(friend.email, "ourplaces123");
+                  await login(friend.email, "keepsly123");
                   router.replace(redirectTo);
                 } catch {
                   setError("Could not sign in with demo account.");
@@ -193,15 +193,9 @@ function LoginForm() {
                   setIsPending(false);
                 }
               }}
-              className="px-3 min-h-[42px] rounded-xl text-xs transition-transform active:scale-95"
-              style={{
-                background: "rgba(26,20,16,0.65)",
-                border: "1px solid rgba(200,169,110,0.18)",
-                color: "#f0ebe6",
-                fontFamily: "var(--font-inter), sans-serif",
-              }}
+              className="px-3 min-h-[42px] rounded-xl text-xs transition-transform active:scale-95 bg-[#130E0B]/75 border border-[#F2A93B]/20 text-[#F7F1E8]"
             >
-              {friend.name} <span style={{ color: "#9c8878" }}>({friend.tag})</span>
+              {friend.name} <span className="text-[#B3A293]">({friend.tag})</span>
             </button>
           ))}
         </div>
@@ -222,18 +216,15 @@ export default function LoginPage() {
       <div
         className="rounded-2xl p-5 sm:p-8"
         style={{
-          background: "rgba(45,36,25,0.75)",
+          background: "rgba(34,25,19,0.85)",
           backdropFilter: "blur(24px)",
           WebkitBackdropFilter: "blur(24px)",
-          border: "1px solid rgba(200,169,110,0.18)",
-          boxShadow: "0 24px 60px rgba(0,0,0,0.5)",
+          border: "1px solid rgba(242,169,59,0.22)",
+          boxShadow: "0 24px 60px rgba(0,0,0,0.55)",
         }}
       >
-        <div
-          className="text-4xl sm:text-5xl text-center mb-4 sm:mb-6"
-          aria-hidden="true"
-        >
-          📷
+        <div className="flex justify-center mb-4 sm:mb-5" aria-hidden="true">
+          <KeepslyMark size={52} />
         </div>
 
         <h1
@@ -244,7 +235,7 @@ export default function LoginPage() {
             fontWeight: 700,
           }}
         >
-          Our Places
+          Keepsly
         </h1>
         <p
           className="text-center text-sm mb-6 sm:mb-8"
@@ -267,8 +258,7 @@ export default function LoginPage() {
           </p>
           <Link
             href="/signup"
-            className="inline-flex items-center min-h-[40px] px-3 text-sm font-semibold hover:underline"
-            style={{ color: "#c8a96e", fontFamily: "var(--font-inter), sans-serif" }}
+            className="inline-flex items-center min-h-[40px] px-3 text-sm font-semibold text-[#F2A93B] hover:underline"
           >
             Create an Account
           </Link>

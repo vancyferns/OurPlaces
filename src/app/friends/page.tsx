@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, type FormEvent } from "react";
 import { motion } from "framer-motion";
+import { UserMinus, UserPlus } from "lucide-react";
 import { useRequireAuth } from "@/contexts/auth-context";
 import {
   fetchFriendsData,
@@ -103,22 +104,19 @@ export default function FriendsPage() {
       className="min-h-dvh pb-28 md:pb-16"
       style={{
         background:
-          "radial-gradient(ellipse at top, rgba(200,169,110,0.06) 0%, transparent 55%), #1a1410",
+          "radial-gradient(ellipse at top, rgba(242,169,59,0.08) 0%, transparent 55%), #130E0B",
       }}
     >
       <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-6 sm:pt-12">
         <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="mb-6 sm:mb-8">
           <h1
-            className="text-3xl sm:text-5xl mb-1.5"
-            style={{ fontFamily: "var(--font-playfair), serif", color: "#f0ebe6" }}
+            className="text-3xl sm:text-5xl mb-1.5 font-bold text-[#F7F1E8]"
+            style={{ fontFamily: "var(--font-playfair), serif" }}
           >
-            Friends
+            Friends Circle
           </h1>
-          <p
-            className="text-sm"
-            style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
-          >
-            Choose exactly which friends can see each memory and its photos.
+          <p className="text-sm text-[#B3A293]">
+            Choose which friends collaborate on trip albums and which close ones get viewer access.
           </p>
         </motion.div>
 
@@ -136,7 +134,7 @@ export default function FriendsPage() {
             required
             value={emailInput}
             onChange={(e) => setEmailInput(e.target.value)}
-            placeholder="Add a friend by email (e.g. arjun@ourplaces.app)"
+            placeholder="Add a friend by email (e.g. arjun@keepsly.app)"
             className="flex-1 rounded-xl px-4 min-h-[46px] text-base sm:text-sm outline-none"
             style={{
               background: "rgba(26,20,16,0.65)",
@@ -148,14 +146,14 @@ export default function FriendsPage() {
           <button
             type="submit"
             disabled={isBusy || !emailInput.trim()}
-            className="px-6 min-h-[46px] rounded-xl text-sm font-semibold transition-transform active:scale-[0.98] shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-6 min-h-[46px] rounded-xl text-sm font-semibold transition-transform active:scale-[0.98] shrink-0"
             style={{
-              background: "linear-gradient(135deg, #c8a96e, #dba462)",
-              color: "#1a1410",
-              fontFamily: "var(--font-inter), sans-serif",
+              background: "linear-gradient(135deg, #F2A93B, #E85D3F)",
+              color: "#130E0B",
             }}
           >
-            + Add Friend
+            <UserPlus className="w-4 h-4" aria-hidden="true" />
+            <span>Add Friend</span>
           </button>
         </form>
 
@@ -251,7 +249,7 @@ export default function FriendsPage() {
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleRemove(f.id)}
-                      className="text-xs px-3.5 min-h-[44px] rounded-xl shrink-0 active:scale-95 transition-transform"
+                      className="inline-flex items-center gap-1.5 text-xs px-3.5 min-h-[44px] rounded-xl shrink-0 active:scale-95 transition-transform"
                       style={{
                         background: "rgba(192,77,51,0.14)",
                         color: "#e8917a",
@@ -259,7 +257,8 @@ export default function FriendsPage() {
                         fontFamily: "var(--font-inter), sans-serif",
                       }}
                     >
-                      Remove
+                      <UserMinus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Remove</span>
                     </button>
                   </div>
                 );
@@ -275,7 +274,7 @@ export default function FriendsPage() {
               className="text-xs font-medium tracking-wider mb-3.5"
               style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
             >
-              People on Our Places
+              People on Keepsly
             </h2>
             <div className="space-y-3">
               {suggestions.map((u) => {
@@ -307,7 +306,7 @@ export default function FriendsPage() {
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleQuickAdd(u.id)}
-                      className="text-xs px-4 min-h-[44px] rounded-xl font-medium shrink-0 active:scale-95 transition-transform"
+                      className="inline-flex items-center gap-1.5 text-xs px-4 min-h-[44px] rounded-xl font-medium shrink-0 active:scale-95 transition-transform"
                       style={{
                         background: "rgba(200,169,110,0.14)",
                         color: "#c8a96e",
@@ -315,7 +314,8 @@ export default function FriendsPage() {
                         fontFamily: "var(--font-inter), sans-serif",
                       }}
                     >
-                      + Connect
+                      <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Connect</span>
                     </button>
                   </div>
                 );

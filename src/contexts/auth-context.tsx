@@ -52,8 +52,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    fetchCurrentUser();
-  }, [fetchCurrentUser]);
+    let active = true;
+    directus
+      .request(readMe({ fields: ["id", "first_name", "last_name", "email", "avatar"] }))
+      .then((me) => {
+        if (active) setUser(me as unknown as DirectusUser);
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const login = useCallback(
     async (email: string, password: string) => {

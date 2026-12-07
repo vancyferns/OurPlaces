@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect } from "react";
+import { MapPin, Search } from "lucide-react";
 
 type PickedLocation = {
   lat: number;
@@ -20,23 +21,6 @@ type NominatimResult = {
   lat: string;
   lon: string;
 };
-
-// ─── Lazy map loader ──────────────────────────────────────────────────────────
-
-let MapImported = false;
-let _MapComponent: React.ComponentType<{
-  value: PickedLocation | null;
-  onChange: (location: PickedLocation) => void;
-}> | null = null;
-
-async function loadMapModules() {
-  if (MapImported) return;
-  await Promise.all([
-    import("react-map-gl/maplibre"),
-    import("maplibre-gl/dist/maplibre-gl.css" as string),
-  ]);
-  MapImported = true;
-}
 
 // ─── Location search bar ──────────────────────────────────────────────────────
 
@@ -104,12 +88,10 @@ function LocationSearch({
   return (
     <div ref={containerRef} className="relative">
       <div className="relative">
-        <span
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-sm pointer-events-none"
+        <Search
+          className="w-4 h-4 text-[#9c8878] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
           aria-hidden="true"
-        >
-          🔍
-        </span>
+        />
         <input
           id="location-search"
           type="text"
@@ -117,7 +99,7 @@ function LocationSearch({
           onChange={handleChange}
           placeholder="Search for a place… e.g. Wayanad, Kerala"
           autoComplete="off"
-          className="w-full rounded-xl pl-9 pr-4 py-3 text-sm outline-none transition-all duration-200"
+          className="w-full rounded-xl pl-10 pr-4 min-h-[46px] text-base sm:text-sm outline-none transition-all duration-200"
           style={{
             background: "rgba(26,20,16,0.6)",
             border: "1px solid rgba(200,169,110,0.2)",
@@ -165,7 +147,7 @@ function LocationSearch({
                 }
                 onClick={() => handleSelect(r)}
               >
-                <span className="mt-0.5 flex-shrink-0" aria-hidden="true">📍</span>
+                <MapPin className="w-4 h-4 mt-0.5 text-[#F2A93B] flex-shrink-0" aria-hidden="true" />
                 <span className="line-clamp-2">{r.display_name}</span>
               </button>
             </li>
@@ -187,11 +169,10 @@ function MaplibrePicker({
   flyTo: PickedLocation | null;
   onChange: (loc: PickedLocation) => void;
 }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [mods, setMods] = useState<{
-    Map: any;
-    Marker: any;
-    NavigationControl: any;
+    Map: typeof import("react-map-gl/maplibre").Map;
+    Marker: typeof import("react-map-gl/maplibre").Marker;
+    NavigationControl: typeof import("react-map-gl/maplibre").NavigationControl;
   } | null>(null);
 
   const [viewState, setViewState] = useState({
@@ -202,14 +183,20 @@ function MaplibrePicker({
 
   // Fly to location when flyTo changes
   useEffect(() => {
-    if (flyTo) {
+    if (!flyTo) return;
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
       setViewState((prev) => ({
         ...prev,
         longitude: flyTo.lng,
         latitude: flyTo.lat,
         zoom: 13,
       }));
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, [flyTo]);
 
   // Load map modules
@@ -220,12 +207,9 @@ function MaplibrePicker({
       import("maplibre-gl/dist/maplibre-gl.css" as string),
     ]).then(([mod]) => {
       setMods({
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        Map: mod.Map as any,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        Marker: mod.Marker as any,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        NavigationControl: mod.NavigationControl as any,
+        Map: mod.Map,
+        Marker: mod.Marker,
+        NavigationControl: mod.NavigationControl,
       });
     });
   }, []);
@@ -281,15 +265,16 @@ function MaplibrePicker({
 
       {!value && (
         <div
-          className="absolute bottom-2 left-2 right-2 text-center py-2 px-3 rounded-lg text-xs pointer-events-none"
+          className="absolute bottom-2 left-2 right-2 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs pointer-events-none"
           style={{
-            background: "rgba(26,20,16,0.7)",
+            background: "rgba(26,20,16,0.75)",
             backdropFilter: "blur(8px)",
             color: "#9c8878",
             fontFamily: "var(--font-inter), sans-serif",
           }}
         >
-          Search above or click on the map to drop a pin 📍
+          <MapPin className="w-3.5 h-3.5 text-[#F2A93B]" aria-hidden="true" />
+          <span>Search above or tap on the map to drop a pin</span>
         </div>
       )}
 

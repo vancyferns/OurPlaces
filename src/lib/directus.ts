@@ -56,6 +56,25 @@ export type DirectusFile = {
   filesize: number;
 };
 
+export type MemoryRole = "owner" | "collaborator" | "viewer";
+
+export type GalleryFrame = {
+  id: string;
+  owner_id: string;
+  owner_user: DirectusUser | null;
+  provider: "cloudinary" | "local";
+  cloud_name: string | null;
+  mime_type: string;
+  resource_type: "image" | "video" | "raw";
+  filename_download: string;
+  caption: string | null;
+  likes: string[];
+  like_count: number;
+  liked_by_me: boolean;
+  can_download: boolean;
+  created_at: string;
+};
+
 export type Memory = {
   id: string;
   status: "published" | "draft" | "archived";
@@ -70,7 +89,21 @@ export type Memory = {
   created_by: string | DirectusUser | null;
   tagged_friends: string[] | DirectusUser[];
   visibility?: VisibilityMode;
+  collaborators?: string[];
+  viewers?: string[];
+  collaborator_users?: DirectusUser[];
+  viewer_users?: DirectusUser[];
   shared_with?: string[];
+  allow_downloads?: boolean;
+  allow_reshare?: boolean;
+  likes?: string[];
+  like_count?: number;
+  liked_by_me?: boolean;
+  my_role?: MemoryRole | null;
+  frame_count?: number;
+  comment_count?: number;
+  preview_assets?: string[];
+  frames?: GalleryFrame[];
   date_created: string;
   date_updated: string;
 };
@@ -78,34 +111,15 @@ export type Memory = {
 export type ThreadEntry = {
   id: string;
   memory_id: string | Memory;
+  asset_id?: string | null;
   type: "text" | "voice" | "photo" | "video" | "reaction";
   content: string | null;
   photos: string[] | DirectusFile[];
   voice_note: string | DirectusFile | null;
   sticky_color: string | null;
   created_by: string | DirectusUser | null;
-  is_future_message: boolean;
-  unlock_date: string | null;
   allowed_user_ids?: string[] | null;
   date_created: string;
-};
-
-export type MemoryCapsule = {
-  id: string;
-  title: string;
-  unlock_date: string;
-  is_unlocked: boolean;
-  contributors: string[] | DirectusUser[];
-  memories: string[] | Memory[];
-  songs: SongEntry[] | null;
-  date_created: string;
-};
-
-export type SongEntry = {
-  title: string;
-  artist: string;
-  spotify_url?: string;
-  note?: string;
 };
 
 export type Friendship = {
@@ -119,7 +133,6 @@ export type Friendship = {
 export type Schema = {
   memories: Memory[];
   thread_entries: ThreadEntry[];
-  memory_capsules: MemoryCapsule[];
   friendships: Friendship[];
 };
 
@@ -331,10 +344,6 @@ async function executeStandaloneRequest(command: unknown): Promise<unknown> {
   // Thread entries
   if (path === "/items/thread_entries" && method === "GET") {
     const filter = params.filter as Record<string, Record<string, unknown>> | undefined;
-    if (filter?.is_future_message?._eq === true) {
-      const res = await apiFetch<{ data: ThreadEntry[] }>("/api/future");
-      return res.data;
-    }
     const memoryId = filter?.memory_id?._eq;
     if (typeof memoryId === "string") {
       const res = await apiFetch<{ data: ThreadEntry[] }>(
@@ -359,28 +368,6 @@ async function executeStandaloneRequest(command: unknown): Promise<unknown> {
       }
     );
     localRealtimeListeners.forEach((fn) => fn("thread_entries", res.data));
-    return res.data;
-  }
-
-  // Capsules
-  if (path === "/items/memory_capsules" && method === "GET") {
-    const res = await apiFetch<{ data: MemoryCapsule[] }>("/api/capsules");
-    return res.data;
-  }
-  if (path === "/items/memory_capsules" && method === "POST") {
-    const res = await apiFetch<{ data: MemoryCapsule }>("/api/capsules", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: typeof spec.body === "string" ? spec.body : JSON.stringify(spec.body),
-    });
-    return res.data;
-  }
-  const capMatch = path.match(/^\/items\/memory_capsules\/([^/]+)$/);
-  if (capMatch && method === "PATCH") {
-    const res = await apiFetch<{ data: MemoryCapsule }>(
-      `/api/capsules/${encodeURIComponent(capMatch[1])}/unlock`,
-      { method: "POST" }
-    );
     return res.data;
   }
 
@@ -519,7 +506,13 @@ export async function removeFriend(userId: string) {
 
 export async function updateMemoryAccess(
   memoryId: string,
-  payload: { visibility: VisibilityMode; shared_with: string[] }
+  payload: {
+    visibility: VisibilityMode;
+    collaborators: string[];
+    viewers: string[];
+    allow_downloads: boolean;
+    allow_reshare: boolean;
+  }
 ): Promise<Memory> {
   const res = await apiFetch<{ data: Memory }>(
     `/api/memories/${encodeURIComponent(memoryId)}`,
@@ -530,6 +523,60 @@ export async function updateMemoryAccess(
     }
   );
   return res.data;
+}
+
+export async function addGalleryFrames(
+  memoryId: string,
+  payload: { assetIds: string[]; caption?: string }
+): Promise<{ frames: GalleryFrame[] }> {
+  return apiFetch<{ frames: GalleryFrame[] }>(
+    `/api/memories/${encodeURIComponent(memoryId)}/frames`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function toggleGalleryLike(
+  memoryId: string
+): Promise<{ liked: boolean; like_count: number }> {
+  return apiFetch<{ liked: boolean; like_count: number }>(
+    `/api/memories/${encodeURIComponent(memoryId)}/interact`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "toggle_gallery_like" }),
+    }
+  );
+}
+
+export async function toggleFrameLike(
+  memoryId: string,
+  assetId: string
+): Promise<{ liked: boolean; like_count: number }> {
+  return apiFetch<{ liked: boolean; like_count: number }>(
+    `/api/memories/${encodeURIComponent(memoryId)}/interact`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "toggle_asset_like", assetId }),
+    }
+  );
+}
+
+export async function reshareGallery(
+  memoryId: string
+): Promise<{ ok: boolean; sharePath: string }> {
+  return apiFetch<{ ok: boolean; sharePath: string }>(
+    `/api/memories/${encodeURIComponent(memoryId)}/interact`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "reshare" }),
+    }
+  );
 }
 
 // ─── Asset URL Helpers ────────────────────────────────────────────────────────

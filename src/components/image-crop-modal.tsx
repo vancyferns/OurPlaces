@@ -8,6 +8,7 @@
 
 import { useState, useCallback } from "react";
 import Cropper from "react-easy-crop";
+import { Scissors } from "lucide-react";
 
 type Area = { x: number; y: number; width: number; height: number };
 
@@ -162,19 +163,21 @@ export function ImageCropModal({ src, aspect = 4 / 3, onDone, onCancel }: Props)
         </div>
 
         <button
+          type="button"
           onClick={handleConfirm}
           disabled={isProcessing}
           id="crop-confirm-btn"
-          className="w-full py-3.5 rounded-xl font-semibold text-base transition-all"
+          className="w-full min-h-[48px] px-4 rounded-xl font-semibold text-base inline-flex items-center justify-center gap-2 transition-all"
           style={{
-            background: "linear-gradient(135deg, #c8a96e, #dba462)",
-            color: "#1a1410",
+            background: "linear-gradient(135deg, #F2A93B, #E85D3F)",
+            color: "#130E0B",
             fontFamily: "var(--font-inter), sans-serif",
             opacity: isProcessing ? 0.7 : 1,
             cursor: isProcessing ? "wait" : "pointer",
           }}
         >
-          {isProcessing ? "Processing…" : "✂️  Use this crop"}
+          <Scissors className="w-4 h-4" aria-hidden="true" />
+          <span>{isProcessing ? "Processing…" : "Use this crop"}</span>
         </button>
       </div>
     </div>

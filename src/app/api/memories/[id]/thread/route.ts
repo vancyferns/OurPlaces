@@ -3,6 +3,7 @@ import {
   getSessionUser,
   getStore,
   canAccessMemory,
+  canCollaborateInMemory,
   canAccessThreadEntry,
   toPublicUser,
   makeId,
@@ -30,8 +31,14 @@ export async function GET(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const assetIdFilter = request.nextUrl.searchParams.get("assetId");
+
   const entries = Array.from(store.threadEntries.values())
-    .filter((e) => e.memory_id === id && canAccessThreadEntry(user.id, e, memory))
+    .filter((e) => {
+      if (e.memory_id !== id || !canAccessThreadEntry(user.id, e, memory)) return false;
+      if (assetIdFilter && e.asset_id !== assetIdFilter) return false;
+      return true;
+    })
     .sort((a, b) => a.date_created.localeCompare(b.date_created))
     .map((e) => {
       const author = store.users.get(e.created_by);
@@ -72,20 +79,35 @@ export async function POST(
     const body = (await request.json()) as {
       type?: ThreadEntryRecord["type"];
       content?: string | null;
+      asset_id?: string | null;
       photos?: string[];
       voice_note?: string | null;
       sticky_color?: string | null;
-      is_future_message?: boolean;
-      unlock_date?: string | null;
       allowed_user_ids?: string[] | null;
     };
+
+    const entryType: ThreadEntryRecord["type"] = body.type ?? "text";
+    const photoIds = Array.isArray(body.photos) ? body.photos.filter((p) => typeof p === "string") : [];
+    const voiceId = typeof body.voice_note === "string" ? body.voice_note : null;
+
+    // Viewers can comment & react, while only Owner + Collaborators can upload photos, videos, or voice notes
+    const isMediaContribution =
+      entryType === "photo" ||
+      entryType === "video" ||
+      entryType === "voice" ||
+      photoIds.length > 0 ||
+      Boolean(voiceId);
+
+    if (isMediaContribution && !canCollaborateInMemory(user.id, memory)) {
+      return NextResponse.json(
+        { error: "Only the gallery owner and invited collaborators can upload media." },
+        { status: 403 }
+      );
+    }
 
     const allowedIds = Array.isArray(body.allowed_user_ids) && body.allowed_user_ids.length > 0
       ? Array.from(new Set([...body.allowed_user_ids.filter((u) => store.users.has(u)), user.id]))
       : null;
-
-    const photoIds = Array.isArray(body.photos) ? body.photos.filter((p) => typeof p === "string") : [];
-    const voiceId = typeof body.voice_note === "string" ? body.voice_note : null;
 
     // Bind uploaded media assets to this memory & optional narrower friend subset
     for (const assetId of [...photoIds, ...(voiceId ? [voiceId] : [])]) {
@@ -96,18 +118,22 @@ export async function POST(
       }
     }
 
+    const linkedAssetId =
+      typeof body.asset_id === "string" && store.mediaAssets.get(body.asset_id)?.memory_id === id
+        ? body.asset_id
+        : photoIds[0] ?? null;
+
     const entryId = makeId("ent");
     const entry: ThreadEntryRecord = {
       id: entryId,
       memory_id: id,
-      type: body.type ?? "text",
-      content: body.content ?? null,
+      asset_id: linkedAssetId,
+      type: entryType,
+      content: typeof body.content === "string" ? body.content.trim() || null : null,
       photos: photoIds,
       voice_note: voiceId,
       sticky_color: body.sticky_color ?? null,
       created_by: user.id,
-      is_future_message: Boolean(body.is_future_message),
-      unlock_date: body.unlock_date ?? null,
       allowed_user_ids: allowedIds,
       date_created: new Date().toISOString(),
     };

@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let folder = `ourplaces/${user.id}`;
+  let folder = `keepsly/${user.id}`;
   try {
     const body = (await request.json()) as { folder?: string };
     if (typeof body?.folder === "string" && /^[a-zA-Z0-9_/-]+$/.test(body.folder)) {

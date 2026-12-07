@@ -1,11 +1,16 @@
+import fs from "fs";
+import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import {
   getSessionUser,
   getStore,
   canAccessAsset,
+  canDownloadAsset,
   decryptSecret,
   signCloudinaryDeliveryUrl,
 } from "@/lib/server-store";
+
+const SEED_IMAGES_DIR = path.resolve(process.cwd(), "src", "assets", "images");
 
 export async function GET(
   request: NextRequest,
@@ -31,10 +36,25 @@ export async function GET(
     );
   }
 
+  const sp = request.nextUrl.searchParams;
+  const isDownloadRequest = sp.get("download") === "1";
+  const parentMemory = asset.memory_id ? store.memories.get(asset.memory_id) ?? null : null;
+
+  if (isDownloadRequest && !canDownloadAsset(user.id, asset, parentMemory)) {
+    return NextResponse.json(
+      { error: "Downloads are disabled by the gallery owner." },
+      { status: 403 }
+    );
+  }
+
+  const safeFilename = (asset.filename_download || "keepsly-media").replace(/["\r\n]/g, "");
+  const disposition = isDownloadRequest
+    ? `attachment; filename="${safeFilename}"`
+    : `inline; filename="${safeFilename}"`;
+
   // Cloudinary-hosted asset: sign delivery URL using owner's encrypted api_secret
   if (asset.provider === "cloudinary" && asset.cloud_name && asset.public_id) {
     const ownerConfig = store.storageConfigs.get(asset.owner_id);
-    const sp = request.nextUrl.searchParams;
     const w = sp.get("width");
     const h = sp.get("height");
     const fit = sp.get("fit");
@@ -49,6 +69,9 @@ export async function GET(
       else if (fit === "contain") transforms.push("c_fit");
       if (q && /^\d+$/.test(q)) transforms.push(`q_${q}`);
       if (format && /^(webp|jpg|png|avif)$/.test(format)) transforms.push(`f_${format}`);
+    }
+    if (isDownloadRequest) {
+      transforms.push("fl_attachment");
     }
 
     const deliveryType = asset.delivery_type ?? "authenticated";
@@ -77,6 +100,23 @@ export async function GET(
     return NextResponse.redirect(signedUrl, 302);
   }
 
+  // Confined seeded local image file
+  if (asset.local_file) {
+    const resolved = path.resolve(SEED_IMAGES_DIR, path.basename(asset.local_file));
+    if (resolved.startsWith(SEED_IMAGES_DIR + path.sep) && fs.existsSync(resolved)) {
+      const bytes = fs.readFileSync(resolved);
+      return new NextResponse(bytes, {
+        status: 200,
+        headers: {
+          "Content-Type": asset.mime_type || "image/jpeg",
+          "Content-Disposition": disposition,
+          "Cache-Control": "private, max-age=300",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+  }
+
   // Local fallback asset
   if (asset.local_base64) {
     const bytes = Buffer.from(asset.local_base64, "base64");
@@ -84,6 +124,7 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": asset.mime_type || "application/octet-stream",
+        "Content-Disposition": disposition,
         "Cache-Control": "private, max-age=300",
         "X-Content-Type-Options": "nosniff",
       },

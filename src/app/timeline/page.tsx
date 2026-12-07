@@ -2,31 +2,35 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { motion } from "framer-motion";
-import { useRequireAuth } from "@/contexts/auth-context";
-import { directus, readItems } from "@/lib/directus";
-import type { Memory } from "@/lib/directus";
-import { MemoryCard } from "@/components/memory-card";
 import Link from "next/link";
+import { Search, Camera, WifiOff, Plus } from "lucide-react";
+import { useRequireAuth } from "@/contexts/auth-context";
+import { directus, readItems, type Memory, type MemoryRole } from "@/lib/directus";
+import { MemoryCard } from "@/components/memory-card";
+import { CategoryIcon } from "@/components/keepsly-logo";
 
 const CATEGORIES = [
-  { value: "all",        label: "All",      icon: "✦" },
-  { value: "everyday",   label: "Everyday", icon: "☀️" },
-  { value: "travel",     label: "Travel",   icon: "✈️" },
-  { value: "birthday",   label: "Birthday", icon: "🎂" },
-  { value: "school",     label: "School",   icon: "🏫" },
-  { value: "university", label: "Uni",      icon: "🎓" },
+  { value: "all", label: "All" },
+  { value: "travel", label: "Travel" },
+  { value: "everyday", label: "Everyday" },
+  { value: "birthday", label: "Birthday" },
+  { value: "school", label: "School" },
+  { value: "university", label: "Uni" },
+];
+
+const ROLE_FILTERS: { value: "all" | MemoryRole; label: string }[] = [
+  { value: "all", label: "All Galleries" },
+  { value: "owner", label: "Owner" },
+  { value: "collaborator", label: "Collaborating" },
+  { value: "viewer", label: "Viewer" },
 ];
 
 async function loadPublishedMemories(): Promise<Memory[]> {
   const data = await directus.request(
     readItems("memories", {
-      fields: [
-        "id", "title", "description", "date", "category",
-        "location_name", "cover_image", "created_by",
-      ],
       filter: { status: { _eq: "published" } },
       sort: ["-date"],
-      limit: 50,
+      limit: 60,
     })
   );
   return data as Memory[];
@@ -37,7 +41,9 @@ export default function TimelinePage() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [roleFilter, setRoleFilter] = useState<"all" | MemoryRole>("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const fetchMemories = useCallback(async () => {
     setIsLoading(true);
@@ -46,7 +52,7 @@ export default function TimelinePage() {
       const data = await loadPublishedMemories();
       setMemories(data);
     } catch {
-      setError("Couldn't load memories. Please try again.");
+      setError("Couldn't load galleries. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -63,7 +69,7 @@ export default function TimelinePage() {
         }
       })
       .catch(() => {
-        if (active) setError("Couldn't load memories. Please try again.");
+        if (active) setError("Couldn't load galleries. Please try again.");
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -73,159 +79,211 @@ export default function TimelinePage() {
     };
   }, [authLoading]);
 
-  const filtered = filter === "all"
-    ? memories
-    : memories.filter((m) => m.category === filter);
+  const query = searchQuery.trim().toLowerCase();
+  const filtered = memories.filter((m) => {
+    if (categoryFilter !== "all" && m.category !== categoryFilter) return false;
+    if (roleFilter !== "all" && m.my_role !== roleFilter) return false;
+    if (query) {
+      const haystack = [m.title, m.location_name, m.description]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
+    return true;
+  });
 
   return (
     <main
       id="timeline-page"
-      className="min-h-dvh pb-24 md:pb-12"
+      className="min-h-dvh pb-24 md:pb-14"
       style={{
-        background: "radial-gradient(ellipse at top, rgba(200,169,110,0.06) 0%, transparent 60%), #1a1410",
+        background:
+          "radial-gradient(ellipse at top, rgba(242,169,59,0.09) 0%, transparent 55%), #130E0B",
       }}
     >
-      {/* Header */}
-      <div className="px-4 sm:px-6 pt-6 sm:pt-10 pb-4 sm:pb-6 max-w-7xl mx-auto">
-        <motion.h1
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="text-3xl sm:text-5xl md:text-6xl mb-1.5"
-          style={{ fontFamily: "var(--font-playfair), serif", color: "#f0ebe6" }}
-        >
-          Timeline
-        </motion.h1>
-        <p
-          className="text-xs sm:text-sm"
-          style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
-        >
-          {memories.length > 0
-            ? `${memories.length} accessible memor${memories.length === 1 ? "y" : "ies"}`
-            : "No memories yet — add your first one!"}
-        </p>
-      </div>
-
-      {/* Category filter bar — horizontally scrollable on mobile */}
-      <div className="px-4 sm:px-6 pb-5 sm:pb-8 max-w-7xl mx-auto overflow-x-auto no-scrollbar">
-        <div
-          className="flex gap-2 w-max"
-          role="tablist"
-          aria-label="Filter memories by category"
-        >
-          {CATEGORIES.map(({ value, label, icon }) => (
-            <button
-              key={value}
-              id={`filter-${value}`}
-              role="tab"
-              aria-selected={filter === value}
-              onClick={() => setFilter(value)}
-              className="flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-xs sm:text-sm whitespace-nowrap shrink-0 transition-all duration-150 active:scale-95"
-              style={{
-                fontFamily: "var(--font-inter), sans-serif",
-                background: filter === value
-                  ? "linear-gradient(135deg, #c8a96e, #dba462)"
-                  : "rgba(45,36,25,0.7)",
-                color: filter === value ? "#1a1410" : "#c0b0a2",
-                border: filter === value
-                  ? "1px solid transparent"
-                  : "1px solid rgba(200,169,110,0.16)",
-                fontWeight: filter === value ? 600 : 400,
-              }}
+      {/* Mobile-first compact feed header */}
+      <div className="px-3.5 sm:px-6 pt-4 sm:pt-10 pb-4 max-w-7xl mx-auto">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5">
+          <div>
+            <motion.h1
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35 }}
+              className="text-2xl sm:text-5xl font-bold text-[#F7F1E8]"
+              style={{ fontFamily: "var(--font-playfair), serif" }}
             >
-              <span aria-hidden="true">{icon}</span>
-              {label}
-            </button>
-          ))}
+              Social Feed
+            </motion.h1>
+            <p className="text-xs sm:text-sm text-[#B3A293] mt-1">
+              {memories.length > 0 ? (
+                <>
+                  <span className="font-mono tabular-nums text-[#F7F1E8]">{memories.length}</span>{" "}
+                  collaborative &amp; private galleries in your circle
+                </>
+              ) : (
+                "No galleries yet — start a shared film roll!"
+              )}
+            </p>
+          </div>
+
+          <div className="relative w-full md:w-72">
+            <label htmlFor="feed-search" className="sr-only">
+              Search galleries
+            </label>
+            <Search
+              className="w-4 h-4 text-[#857263] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            <input
+              id="feed-search"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search trips, places, notes…"
+              className="w-full rounded-xl pl-10 pr-4 min-h-[44px] text-base sm:text-sm bg-[#221913] border border-[#F2A93B]/20 text-[#F7F1E8] placeholder:text-[#857263] outline-none focus:border-[#F2A93B] transition-colors"
+            />
+          </div>
+        </div>
+
+        {/* Category + Role Filter Bars */}
+        <div className="mt-4 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="overflow-x-auto no-scrollbar">
+            <div className="flex gap-2 w-max" role="tablist" aria-label="Filter galleries by category">
+              {CATEGORIES.map(({ value, label }) => {
+                const active = categoryFilter === value;
+                return (
+                  <button
+                    key={value}
+                    id={`filter-${value}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setCategoryFilter(value)}
+                    className="flex items-center gap-1.5 px-3.5 min-h-[42px] rounded-xl text-xs sm:text-sm whitespace-nowrap shrink-0 transition-all active:scale-95"
+                    style={{
+                      background: active
+                        ? "linear-gradient(135deg, #F2A93B, #E85D3F)"
+                        : "#221913",
+                      color: active ? "#130E0B" : "#B3A293",
+                      border: active
+                        ? "1px solid transparent"
+                        : "1px solid rgba(242,169,59,0.16)",
+                      fontWeight: active ? 600 : 400,
+                    }}
+                  >
+                    <CategoryIcon category={value} className="w-3.5 h-3.5" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="overflow-x-auto no-scrollbar">
+            <div className="flex gap-1.5 w-max" role="tablist" aria-label="Filter galleries by access role">
+              {ROLE_FILTERS.map((rf) => {
+                const active = roleFilter === rf.value;
+                return (
+                  <button
+                    key={rf.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setRoleFilter(rf.value)}
+                    className="px-3.5 min-h-[40px] rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition-colors active:scale-95"
+                    style={{
+                      background: active ? "rgba(45,149,150,0.22)" : "rgba(34,25,19,0.75)",
+                      color: active ? "#85D3D4" : "#857263",
+                      border: active
+                        ? "1px solid rgba(45,149,150,0.45)"
+                        : "1px solid rgba(242,169,59,0.12)",
+                    }}
+                  >
+                    {rf.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Content */}
-      <div className="px-4 sm:px-6 max-w-7xl mx-auto">
-        {/* Loading skeleton */}
+      {/* Masonry Content */}
+      <div className="px-3.5 sm:px-6 max-w-7xl mx-auto">
         {(isLoading || authLoading) && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-6">
+          <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-4 sm:gap-5 space-y-4 sm:space-y-5">
             {[...Array(6)].map((_, i) => (
-              <div key={i} className="skeleton aspect-[3/4] w-full rounded-sm" />
+              <div
+                key={i}
+                className="skeleton w-full rounded-2xl break-inside-avoid"
+                style={{ height: i % 2 === 0 ? 320 : 250 }}
+              />
             ))}
           </div>
         )}
 
-        {/* Error state */}
         {error && !isLoading && (
-          <div
-            className="rounded-2xl p-6 sm:p-8 text-center"
-            style={{ background: "rgba(45,36,25,0.5)", border: "1px solid rgba(200,169,110,0.12)" }}
-          >
-            <p className="text-4xl mb-3" aria-hidden="true">🔌</p>
+          <div className="rounded-2xl p-8 text-center bg-[#221913] border border-[#F2A93B]/15">
+            <div className="w-12 h-12 rounded-2xl bg-[#E85D3F]/15 text-[#E85D3F] flex items-center justify-center mx-auto mb-3">
+              <WifiOff className="w-6 h-6" strokeWidth={1.8} aria-hidden="true" />
+            </div>
             <p
-              className="mb-2"
-              style={{ color: "#c0b0a2", fontFamily: "var(--font-playfair), serif", fontSize: "1.15rem" }}
+              className="mb-2 text-lg text-[#F7F1E8]"
+              style={{ fontFamily: "var(--font-playfair), serif" }}
             >
-              Couldn&apos;t load timeline
+              Couldn&apos;t load feed
             </p>
-            <p
-              className="text-sm mb-5"
-              style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
-            >
-              {error}
-            </p>
+            <p className="text-sm text-[#B3A293] mb-5">{error}</p>
             <button
+              type="button"
               onClick={fetchMemories}
-              className="px-6 min-h-[44px] rounded-xl text-sm font-medium"
-              style={{
-                background: "rgba(200,169,110,0.15)",
-                border: "1px solid rgba(200,169,110,0.25)",
-                color: "#c8a96e",
-                fontFamily: "var(--font-inter), sans-serif",
-              }}
+              className="px-6 min-h-[44px] rounded-xl text-sm font-medium bg-[#F2A93B]/15 border border-[#F2A93B]/35 text-[#F2A93B]"
             >
               Try again
             </button>
           </div>
         )}
 
-        {/* Empty state */}
         {!isLoading && !authLoading && !error && filtered.length === 0 && (
           <motion.div
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             className="py-16 sm:py-24 text-center"
           >
-            <p className="text-5xl mb-4" aria-hidden="true">📷</p>
+            <div className="w-14 h-14 rounded-2xl bg-[#F2A93B]/15 text-[#F2A93B] flex items-center justify-center mx-auto mb-4">
+              <Camera className="w-7 h-7" strokeWidth={1.8} aria-hidden="true" />
+            </div>
             <h2
-              className="text-xl sm:text-2xl mb-2"
-              style={{ fontFamily: "var(--font-playfair), serif", color: "#c0b0a2" }}
+              className="text-xl sm:text-2xl mb-2 text-[#F7F1E8]"
+              style={{ fontFamily: "var(--font-playfair), serif" }}
             >
-              {filter === "all" ? "No memories yet" : `No ${filter} memories yet`}
+              No matching galleries
             </h2>
-            <p
-              className="text-sm mb-6"
-              style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
-            >
-              {filter === "all"
-                ? "Create your first memory to start the archive."
-                : "Try a different category, or add one!"}
+            <p className="text-sm text-[#B3A293] mb-6">
+              Adjust your filters or start a new collaborative trip gallery.
             </p>
             <Link
               href="/memory/new"
-              className="inline-flex items-center justify-center gap-2 px-6 min-h-[48px] rounded-xl font-semibold text-sm"
+              className="inline-flex items-center justify-center gap-1.5 px-6 min-h-[48px] rounded-xl font-semibold text-sm"
               style={{
-                background: "linear-gradient(135deg, #c8a96e, #dba462)",
-                color: "#1a1410",
-                fontFamily: "var(--font-inter), sans-serif",
+                background: "linear-gradient(135deg, #F2A93B, #E85D3F)",
+                color: "#130E0B",
               }}
             >
-              + Add a Memory
+              <Plus className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
+              <span>New Gallery</span>
             </Link>
           </motion.div>
         )}
 
-        {/* Responsive 2-col mobile → multi-col desktop polaroid wall */}
         {!isLoading && !authLoading && filtered.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-6 pb-6 items-start">
+          <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-4 sm:gap-5 space-y-4 sm:space-y-5 pb-6">
             {filtered.map((memory, i) => (
-              <MemoryCard key={memory.id} memory={memory} index={i} />
+              <div key={memory.id} className="break-inside-avoid">
+                <MemoryCard memory={memory} index={i} />
+              </div>
             ))}
           </div>
         )}

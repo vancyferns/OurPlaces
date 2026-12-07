@@ -9,6 +9,7 @@
 import { useState, useCallback, useRef } from "react";
 import Map, { Marker, NavigationControl, type MapRef } from "react-map-gl/maplibre";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { Camera } from "lucide-react";
 import type { Memory } from "@/lib/directus";
 import { getThumbnailUrl } from "@/lib/directus";
 
@@ -76,15 +77,15 @@ function PolaroidPin({
           style={{
             width: "100%",
             height: 38,
-            background: "linear-gradient(135deg, #ddd3cb, #c8b8a8)",
+            background: "linear-gradient(135deg, #2A1F18, #3A2C22)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            fontSize: 16,
+            color: "#F2A93B",
           }}
           aria-hidden="true"
         >
-          📷
+          <Camera className="w-4 h-4" />
         </div>
       )}
       {/* Pin stem */}

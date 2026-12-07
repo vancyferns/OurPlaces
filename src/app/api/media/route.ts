@@ -57,6 +57,8 @@ export async function POST(request: NextRequest) {
         filename_download: body.filename || `${id}.${body.format || "bin"}`,
         mime_type: body.mimeType || "application/octet-stream",
         filesize: typeof body.filesize === "number" ? body.filesize : 0,
+        caption: null,
+        likes: [],
         allowed_user_ids: Array.isArray(body.allowedUserIds) ? body.allowedUserIds : null,
         created_at: new Date().toISOString(),
       };
@@ -104,6 +106,8 @@ export async function POST(request: NextRequest) {
           filename_download: filename,
           mime_type: entry.type || "application/octet-stream",
           filesize: entry.size,
+          caption: null,
+          likes: [],
           allowed_user_ids: null,
           local_base64: buf.toString("base64"),
           created_at: new Date().toISOString(),

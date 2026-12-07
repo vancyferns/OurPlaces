@@ -26,6 +26,8 @@ export type StorageConfig = {
   updated_at: string;
 };
 
+export type MemoryRole = "owner" | "collaborator" | "viewer";
+
 export type MediaAssetRecord = {
   id: string;
   owner_id: string;
@@ -40,10 +42,14 @@ export type MediaAssetRecord = {
   filename_download: string;
   mime_type: string;
   filesize: number;
+  caption?: string | null;
+  likes: string[];
   /** Optional narrower ACL within a memory; if empty/null, inherits memory ACL */
   allowed_user_ids: string[] | null;
   /** Local fallback payload when user hasn't connected Cloudinary */
   local_base64?: string;
+  /** Safe filename inside src/assets/images for seeded demo photography */
+  local_file?: string;
   created_at: string;
 };
 
@@ -60,7 +66,12 @@ export type MemoryRecord = {
   memory_color: string | null;
   created_by: string;
   visibility: VisibilityMode;
+  collaborators: string[];
+  viewers: string[];
   shared_with: string[];
+  allow_downloads: boolean;
+  allow_reshare: boolean;
+  likes: string[];
   date_created: string;
   date_updated: string;
 };
@@ -68,27 +79,15 @@ export type MemoryRecord = {
 export type ThreadEntryRecord = {
   id: string;
   memory_id: string;
+  asset_id?: string | null;
   type: "text" | "voice" | "photo" | "video" | "reaction";
   content: string | null;
   photos: string[];
   voice_note: string | null;
   sticky_color: string | null;
   created_by: string;
-  is_future_message: boolean;
-  unlock_date: string | null;
   /** Optional narrower ACL inside the memory thread */
   allowed_user_ids: string[] | null;
-  date_created: string;
-};
-
-export type CapsuleRecord = {
-  id: string;
-  title: string;
-  unlock_date: string;
-  is_unlocked: boolean;
-  created_by: string;
-  contributors: string[];
-  memories: string[];
   date_created: string;
 };
 
@@ -107,7 +106,6 @@ type StoreState = {
   mediaAssets: Map<string, MediaAssetRecord>;
   memories: Map<string, MemoryRecord>;
   threadEntries: Map<string, ThreadEntryRecord>;
-  capsules: Map<string, CapsuleRecord>;
   sessionSecret: Buffer;
   encryptionKey: Buffer;
 };
@@ -324,35 +322,18 @@ export function signCloudinaryDeliveryUrl(options: {
 
 // ─── Seed & Singleton Store ──────────────────────────────────────────────────
 
-function makeSeedSvgBuffer(bg1: string, bg2: string, emoji: string, caption: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
-    <defs>
-      <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="${bg1}"/>
-        <stop offset="100%" stop-color="${bg2}"/>
-      </linearGradient>
-    </defs>
-    <rect width="800" height="600" fill="url(#g)"/>
-    <circle cx="620" cy="140" r="90" fill="rgba(255,248,240,0.08)"/>
-    <circle cx="180" cy="460" r="140" fill="rgba(255,248,240,0.05)"/>
-    <text x="400" y="290" font-size="110" text-anchor="middle" dominant-baseline="middle">${emoji}</text>
-    <text x="400" y="420" font-family="Georgia, serif" font-size="28" fill="rgba(253,248,240,0.75)" text-anchor="middle">${caption}</text>
-  </svg>`;
-  return Buffer.from(svg, "utf8").toString("base64");
-}
-
 function createSeededStore(): StoreState {
   const sessionSecret = deriveKeyFromEnv(process.env.SESSION_SECRET, "__sessionKey");
   const encryptionKey = deriveKeyFromEnv(process.env.STORAGE_ENCRYPTION_KEY, "__encKey");
 
   // 5 friends so user can test "share with 3 of 5 friends, exclude 2"
-  const demoHash = hashPassword("ourplaces123");
+  const demoHash = hashPassword("keepsly123");
   const seedUsers: UserRecord[] = [
     {
       id: "user-maya",
       first_name: "Maya",
       last_name: "Lin",
-      email: "maya@ourplaces.app",
+      email: "maya@keepsly.app",
       avatar: null,
       password_hash: demoHash,
     },
@@ -360,7 +341,7 @@ function createSeededStore(): StoreState {
       id: "user-arjun",
       first_name: "Arjun",
       last_name: "Rao",
-      email: "arjun@ourplaces.app",
+      email: "arjun@keepsly.app",
       avatar: null,
       password_hash: demoHash,
     },
@@ -368,7 +349,7 @@ function createSeededStore(): StoreState {
       id: "user-zara",
       first_name: "Zara",
       last_name: "Khan",
-      email: "zara@ourplaces.app",
+      email: "zara@keepsly.app",
       avatar: null,
       password_hash: demoHash,
     },
@@ -376,7 +357,7 @@ function createSeededStore(): StoreState {
       id: "user-kabir",
       first_name: "Kabir",
       last_name: "Mehta",
-      email: "kabir@ourplaces.app",
+      email: "kabir@keepsly.app",
       avatar: null,
       password_hash: demoHash,
     },
@@ -384,7 +365,7 @@ function createSeededStore(): StoreState {
       id: "user-elena",
       first_name: "Elena",
       last_name: "Diaz",
-      email: "elena@ourplaces.app",
+      email: "elena@keepsly.app",
       avatar: null,
       password_hash: demoHash,
     },
@@ -415,72 +396,136 @@ function createSeededStore(): StoreState {
     owner_id: "user-maya",
     memory_id: "mem-1",
     provider: "local",
-    filename_download: "goa-trip.svg",
-    mime_type: "image/svg+xml",
-    filesize: 1024,
+    resource_type: "image",
+    filename_download: "goa-coastal-sunset.jpg",
+    mime_type: "image/jpeg",
+    filesize: 245000,
+    caption: "Golden hour scooter ride along the Anjuna coast — Maya's roll",
+    likes: ["user-maya", "user-arjun", "user-zara"],
     allowed_user_ids: null,
-    local_base64: makeSeedSvgBuffer("#1f2e2b", "#557a4d", "🌊", "Goa Trip (Maya, Arjun, Zara)"),
-    created_at: nowIso,
+    local_file: "goa_coastal_sunset_1796664549390.jpg",
+    created_at: "2026-01-22T18:10:00.000Z",
+  });
+  mediaAssets.set("asset-seed-1b", {
+    id: "asset-seed-1b",
+    owner_id: "user-arjun",
+    memory_id: "mem-1",
+    provider: "local",
+    resource_type: "image",
+    filename_download: "goa-bonfire-twilight.jpg",
+    mime_type: "image/jpeg",
+    filesize: 238000,
+    caption: "Beach bonfire right after sunset — uploaded from Arjun's roll",
+    likes: ["user-maya", "user-zara"],
+    allowed_user_ids: null,
+    local_file: "bonfire_beach_friends_1796664550832.jpg",
+    created_at: "2026-01-22T20:15:00.000Z",
   });
   mediaAssets.set("asset-seed-2", {
     id: "asset-seed-2",
     owner_id: "user-maya",
     memory_id: "mem-2",
     provider: "local",
-    filename_download: "wayanad.svg",
-    mime_type: "image/svg+xml",
-    filesize: 1024,
+    resource_type: "image",
+    filename_download: "wayanad-dawn-chai.jpg",
+    mime_type: "image/jpeg",
+    filesize: 260000,
+    caption: "First cup of steaming chai over the misty Wayanad ridges",
+    likes: ["user-maya", "user-arjun", "user-kabir", "user-elena"],
     allowed_user_ids: null,
-    local_base64: makeSeedSvgBuffer("#2d2419", "#5c4d37", "⛰️", "Wayanad Mist (All 5 Friends)"),
-    created_at: nowIso,
+    local_file: "wayanad_mist_hike_1796664548335.jpg",
+    created_at: "2025-11-14T07:35:00.000Z",
   });
   mediaAssets.set("asset-seed-3", {
     id: "asset-seed-3",
     owner_id: "user-maya",
     memory_id: "mem-3",
     provider: "local",
-    filename_download: "solo-journal.svg",
-    mime_type: "image/svg+xml",
-    filesize: 1024,
+    resource_type: "image",
+    filename_download: "rooftop-sketchbook.jpg",
+    mime_type: "image/jpeg",
+    filesize: 251000,
+    caption: "Blue hour sketchbook notes and Polaroids on the terrace",
+    likes: ["user-maya"],
     allowed_user_ids: null,
-    local_base64: makeSeedSvgBuffer("#3d221c", "#8b3a2f", "📓", "Private Note (Only Maya)"),
-    created_at: nowIso,
+    local_file: "rooftop_sketch_night_1796664549193.jpg",
+    created_at: "2026-03-08T23:05:00.000Z",
+  });
+  mediaAssets.set("asset-seed-4", {
+    id: "asset-seed-4",
+    owner_id: "user-arjun",
+    memory_id: "mem-4",
+    provider: "local",
+    resource_type: "image",
+    filename_download: "16mm-film-night.jpg",
+    mime_type: "image/jpeg",
+    filesize: 249000,
+    caption: "Projector beam & popcorn before the first reel started",
+    likes: ["user-arjun", "user-maya", "user-zara"],
+    allowed_user_ids: null,
+    local_file: "vintage_film_projector_1796664550461.jpg",
+    created_at: "2026-02-18T21:15:00.000Z",
+  });
+  mediaAssets.set("asset-seed-4b", {
+    id: "asset-seed-4b",
+    owner_id: "user-maya",
+    memory_id: "mem-4",
+    provider: "local",
+    resource_type: "image",
+    filename_download: "after-movie-terrace.jpg",
+    mime_type: "image/jpeg",
+    filesize: 215000,
+    caption: "Lanterns still glowing on the terrace after credits rolled",
+    likes: ["user-arjun"],
+    allowed_user_ids: null,
+    local_file: "rooftop_sketch_night_1796664549193.jpg",
+    created_at: "2026-02-18T23:40:00.000Z",
   });
 
   const memories = new Map<string, MemoryRecord>();
   memories.set("mem-1", {
     id: "mem-1",
     status: "published",
-    title: "Goa Scooter Trip (3 of 5 Friends)",
+    title: "Goa Golden Hour Scooter Trip",
     description:
-      "Only Maya, Arjun, and Zara went on this coastal detour. Kabir and Elena cannot see this post or open its photos.",
+      "Only Maya, Arjun, and Zara went on this coastal detour. Arjun and Zara have collaborator upload access; downloads and resharing are locked by Maya.",
     date: "2026-01-22T22:15:00.000Z",
     location: { type: "Point", coordinates: [73.7684, 15.5439] },
     location_name: "Anjuna, Goa",
     cover_image: "asset-seed-1",
     category: "travel",
-    memory_color: "mint",
+    memory_color: "#F2A93B",
     created_by: "user-maya",
     visibility: "selected_friends",
+    collaborators: ["user-arjun", "user-zara"],
+    viewers: [],
     shared_with: ["user-arjun", "user-zara"],
+    allow_downloads: false,
+    allow_reshare: false,
+    likes: ["user-maya", "user-arjun", "user-zara"],
     date_created: "2026-01-23T08:00:00.000Z",
     date_updated: "2026-01-23T08:00:00.000Z",
   });
   memories.set("mem-2", {
     id: "mem-2",
     status: "published",
-    title: "Misty Morning at Chembra",
+    title: "Wayanad Dawn & Thermos Chai",
     description:
-      "All five of us hiked before sunrise with lukewarm thermos chai. The clouds parted at the heart-shaped lake for five minutes.",
+      "All five of us hiked before sunrise with lukewarm thermos chai. Arjun can co-upload frames while Zara, Kabir, and Elena have trusted viewer access.",
     date: "2025-11-14T07:30:00.000Z",
     location: { type: "Point", coordinates: [76.0886, 11.5122] },
     location_name: "Wayanad, Kerala",
     cover_image: "asset-seed-2",
     category: "everyday",
-    memory_color: "sand",
+    memory_color: "#6E9F66",
     created_by: "user-maya",
     visibility: "all_friends",
-    shared_with: [],
+    collaborators: ["user-arjun"],
+    viewers: ["user-zara", "user-kabir", "user-elena"],
+    shared_with: ["user-arjun", "user-zara", "user-kabir", "user-elena"],
+    allow_downloads: true,
+    allow_reshare: true,
+    likes: ["user-maya", "user-arjun", "user-zara", "user-kabir"],
     date_created: "2025-11-14T10:00:00.000Z",
     date_updated: "2025-11-14T10:00:00.000Z",
   });
@@ -488,103 +533,100 @@ function createSeededStore(): StoreState {
     id: "mem-3",
     status: "published",
     title: "Midnight Rooftop Sketchbook",
-    description: "Personal reflections kept strictly private to Maya.",
+    description: "Personal watercolor studies and Polaroid drafts kept strictly private to Maya.",
     date: "2026-03-08T23:00:00.000Z",
     location: { type: "Point", coordinates: [77.5946, 12.9716] },
     location_name: "Indiranagar, Bengaluru",
     cover_image: "asset-seed-3",
     category: "everyday",
-    memory_color: "rose",
+    memory_color: "#E85D3F",
     created_by: "user-maya",
     visibility: "private",
+    collaborators: [],
+    viewers: [],
     shared_with: [],
+    allow_downloads: false,
+    allow_reshare: false,
+    likes: ["user-maya"],
     date_created: "2026-03-09T09:15:00.000Z",
     date_updated: "2026-03-09T09:15:00.000Z",
   });
-
-  const now = Date.now();
-  const pastUnlock = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const futureUnlock = new Date(now + 180 * 24 * 60 * 60 * 1000).toISOString();
-  const readyCapsuleDate = new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString();
+  memories.set("mem-4", {
+    id: "mem-4",
+    status: "published",
+    title: "16mm Living Room Film Night",
+    description:
+      "Arjun hosted an analog film marathon. Maya co-uploaded her roll, and Zara + Kabir were invited as viewers.",
+    date: "2026-02-18T21:00:00.000Z",
+    location: { type: "Point", coordinates: [72.8258, 19.0596] },
+    location_name: "Bandra, Mumbai",
+    cover_image: "asset-seed-4",
+    category: "birthday",
+    memory_color: "#2D9596",
+    created_by: "user-arjun",
+    visibility: "selected_friends",
+    collaborators: ["user-maya"],
+    viewers: ["user-zara", "user-kabir"],
+    shared_with: ["user-maya", "user-zara", "user-kabir"],
+    allow_downloads: false,
+    allow_reshare: true,
+    likes: ["user-arjun", "user-maya", "user-zara"],
+    date_created: "2026-02-19T11:00:00.000Z",
+    date_updated: "2026-02-19T11:00:00.000Z",
+  });
 
   const threadEntries = new Map<string, ThreadEntryRecord>();
   threadEntries.set("ent-1", {
     id: "ent-1",
     memory_id: "mem-1",
+    asset_id: "asset-seed-1",
     type: "text",
     content: "Best sunrise ride we've ever done! Glad we kept this just between the three of us.",
     photos: [],
     voice_note: null,
     sticky_color: "mint",
     created_by: "user-arjun",
-    is_future_message: false,
-    unlock_date: null,
     allowed_user_ids: null,
     date_created: "2026-01-23T09:00:00.000Z",
+  });
+  threadEntries.set("ent-1b", {
+    id: "ent-1b",
+    memory_id: "mem-1",
+    asset_id: "asset-seed-1b",
+    type: "photo",
+    content: "Added my beach bonfire shots from my roll!",
+    photos: ["asset-seed-1b"],
+    voice_note: null,
+    sticky_color: "sand",
+    created_by: "user-arjun",
+    allowed_user_ids: null,
+    date_created: "2026-01-23T09:03:00.000Z",
   });
   threadEntries.set("ent-2", {
     id: "ent-2",
     memory_id: "mem-1",
-    type: "reaction",
-    content: "🔥",
-    photos: [],
-    voice_note: null,
-    sticky_color: null,
-    created_by: "user-zara",
-    is_future_message: false,
-    unlock_date: null,
-    allowed_user_ids: null,
-    date_created: "2026-01-23T09:05:00.000Z",
-  });
-  threadEntries.set("ent-3", {
-    id: "ent-3",
-    memory_id: "mem-2",
+    asset_id: "asset-seed-1b",
     type: "text",
-    content: "Future message unlocked: let's plan the next mountain trip soon!",
-    photos: [],
-    voice_note: null,
-    sticky_color: "sand",
-    created_by: "user-maya",
-    is_future_message: true,
-    unlock_date: pastUnlock,
-    allowed_user_ids: null,
-    date_created: "2025-11-14T12:00:00.000Z",
-  });
-  threadEntries.set("ent-4", {
-    id: "ent-4",
-    memory_id: "mem-1",
-    type: "text",
-    content: "Sealed note for our 1-year Goa anniversary!",
+    content: "The colors around the fire look straight out of Portra 400!",
     photos: [],
     voice_note: null,
     sticky_color: "rose",
     created_by: "user-zara",
-    is_future_message: true,
-    unlock_date: futureUnlock,
     allowed_user_ids: null,
-    date_created: "2026-01-24T10:00:00.000Z",
+    date_created: "2026-01-23T09:05:00.000Z",
   });
-
-  const capsules = new Map<string, CapsuleRecord>();
-  capsules.set("cap-1", {
-    id: "cap-1",
-    title: "Goa Trio Vault",
-    unlock_date: readyCapsuleDate,
-    is_unlocked: false,
-    created_by: "user-maya",
-    contributors: ["user-maya", "user-arjun", "user-zara"],
-    memories: ["mem-1"],
-    date_created: "2026-01-25T10:00:00.000Z",
-  });
-  capsules.set("cap-2", {
-    id: "cap-2",
-    title: "All Five of Us 2026",
-    unlock_date: futureUnlock,
-    is_unlocked: false,
-    created_by: "user-maya",
-    contributors: ["user-maya", "user-arjun", "user-zara", "user-kabir", "user-elena"],
-    memories: ["mem-2"],
-    date_created: "2026-02-01T10:00:00.000Z",
+  threadEntries.set("ent-5", {
+    id: "ent-5",
+    memory_id: "mem-4",
+    asset_id: "asset-seed-4",
+    type: "text",
+    content: "That vintage projector hummed like magic all evening.",
+    photos: [],
+    voice_note: null,
+    sticky_color: "sand",
+    created_by: "user-zara",
+    allowed_user_ids: null,
+    date_created: "2026-02-19T12:15:00.000Z",
   });
 
   return {
@@ -594,7 +636,6 @@ function createSeededStore(): StoreState {
     mediaAssets,
     memories,
     threadEntries,
-    capsules,
     sessionSecret,
     encryptionKey,
   };
@@ -608,7 +649,7 @@ export function getStore(): StoreState {
   return g.__ourPlacesStore;
 }
 
-// ─── Access Control Helpers ──────────────────────────────────────────────────
+// ─── Access Control & Privacy Helpers ────────────────────────────────────────
 
 export function areFriends(userA: string, userB: string): boolean {
   if (userA === userB) return true;
@@ -637,16 +678,50 @@ export function getFriendIds(userId: string): string[] {
   return ids;
 }
 
-export function canAccessMemory(userId: string, memory: MemoryRecord): boolean {
-  if (memory.created_by === userId) return true;
-  if (memory.visibility === "private") return false;
+export function getMemoryRole(userId: string, memory: MemoryRecord): MemoryRole | null {
+  if (memory.created_by === userId) return "owner";
+  if (memory.visibility === "private") return null;
+  if (memory.collaborators.includes(userId)) return "collaborator";
   if (memory.visibility === "selected_friends") {
-    return memory.shared_with.includes(userId);
+    if (memory.viewers.includes(userId) || memory.shared_with.includes(userId)) {
+      return "viewer";
+    }
+    return null;
   }
-  if (memory.visibility === "all_friends") {
-    return areFriends(userId, memory.created_by);
+  if (memory.visibility === "all_friends" && areFriends(userId, memory.created_by)) {
+    return "viewer";
+  }
+  return null;
+}
+
+export function canAccessMemory(userId: string, memory: MemoryRecord): boolean {
+  return getMemoryRole(userId, memory) !== null;
+}
+
+export function canCollaborateInMemory(userId: string, memory: MemoryRecord): boolean {
+  const role = getMemoryRole(userId, memory);
+  return role === "owner" || role === "collaborator";
+}
+
+export function canDownloadAsset(
+  userId: string,
+  asset: MediaAssetRecord,
+  memory?: MemoryRecord | null
+): boolean {
+  if (asset.owner_id === userId) return true;
+  if (!canAccessAsset(userId, asset)) return false;
+  if (memory) return memory.allow_downloads === true;
+  if (asset.memory_id) {
+    const parent = getStore().memories.get(asset.memory_id);
+    return parent ? parent.allow_downloads === true : false;
   }
   return false;
+}
+
+export function canReshareMemory(userId: string, memory: MemoryRecord): boolean {
+  if (memory.created_by === userId) return true;
+  if (!canAccessMemory(userId, memory)) return false;
+  return memory.allow_reshare === true;
 }
 
 export function canAccessThreadEntry(
@@ -676,6 +751,100 @@ export function canAccessAsset(userId: string, asset: MediaAssetRecord): boolean
     return asset.allowed_user_ids.includes(userId);
   }
   return true;
+}
+
+export function getGalleryFramesForUser(memory: MemoryRecord, userId: string) {
+  const store = getStore();
+  const frames: Array<{
+    id: string;
+    owner_id: string;
+    owner_user: PublicUser | null;
+    provider: "cloudinary" | "local";
+    cloud_name: string | null;
+    mime_type: string;
+    resource_type: "image" | "video" | "raw";
+    filename_download: string;
+    caption: string | null;
+    likes: string[];
+    like_count: number;
+    liked_by_me: boolean;
+    can_download: boolean;
+    created_at: string;
+  }> = [];
+
+  for (const asset of store.mediaAssets.values()) {
+    if (asset.memory_id !== memory.id) continue;
+    if (!canAccessAsset(userId, asset)) continue;
+    const isVisual =
+      asset.resource_type === "image" ||
+      asset.resource_type === "video" ||
+      asset.mime_type.startsWith("image/") ||
+      asset.mime_type.startsWith("video/");
+    if (!isVisual) continue;
+
+    const owner = store.users.get(asset.owner_id);
+    frames.push({
+      id: asset.id,
+      owner_id: asset.owner_id,
+      owner_user: owner ? toPublicUser(owner) : null,
+      provider: asset.provider,
+      cloud_name: asset.cloud_name ?? null,
+      mime_type: asset.mime_type,
+      resource_type:
+        asset.resource_type ?? (asset.mime_type.startsWith("video/") ? "video" : "image"),
+      filename_download: asset.filename_download,
+      caption: asset.caption ?? null,
+      likes: asset.likes ?? [],
+      like_count: (asset.likes ?? []).length,
+      liked_by_me: (asset.likes ?? []).includes(userId),
+      can_download: canDownloadAsset(userId, asset, memory),
+      created_at: asset.created_at,
+    });
+  }
+
+  // Ensure cover_image appears first if present, then chronological
+  frames.sort((a, b) => {
+    if (a.id === memory.cover_image) return -1;
+    if (b.id === memory.cover_image) return 1;
+    return a.created_at.localeCompare(b.created_at);
+  });
+
+  return frames;
+}
+
+export function hydrateMemoryForUser(m: MemoryRecord, userId: string) {
+  const store = getStore();
+  const creator = store.users.get(m.created_by);
+  const collaboratorUsers = m.collaborators
+    .map((uid) => store.users.get(uid))
+    .filter((u): u is NonNullable<typeof u> => Boolean(u))
+    .map(toPublicUser);
+  const viewerUsers = m.viewers
+    .map((uid) => store.users.get(uid))
+    .filter((u): u is NonNullable<typeof u> => Boolean(u))
+    .map(toPublicUser);
+  const combinedUsers = Array.from(
+    new Map([...collaboratorUsers, ...viewerUsers].map((u) => [u.id, u])).values()
+  );
+
+  const frames = getGalleryFramesForUser(m, userId);
+  const commentCount = Array.from(store.threadEntries.values()).filter(
+    (e) => e.memory_id === m.id && canAccessThreadEntry(userId, e, m) && e.type === "text"
+  ).length;
+
+  return {
+    ...m,
+    created_by: creator ? toPublicUser(creator) : m.created_by,
+    collaborator_users: collaboratorUsers,
+    viewer_users: viewerUsers,
+    tagged_friends: combinedUsers,
+    like_count: (m.likes ?? []).length,
+    liked_by_me: (m.likes ?? []).includes(userId),
+    my_role: getMemoryRole(userId, m),
+    frame_count: frames.length,
+    comment_count: commentCount,
+    preview_assets: frames.slice(0, 4).map((f) => f.id),
+  };
 }
 
 export function makeId(prefix: string): string {

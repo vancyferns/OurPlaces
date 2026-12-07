@@ -1,46 +1,59 @@
 @import "tailwindcss";
 
-/* ─── Our Places Design System ─── */
+/* ─── Keepsly Retro Espresso Design System ─── */
 @theme inline {
   /* Fonts */
   --font-serif: var(--font-playfair);
-  --font-sans: var(--font-inter);
+  --font-sans: var(--font-jakarta);
+  --font-inter: var(--font-jakarta);
+  --font-mono: var(--font-mono);
 
-  /* Brand Colors — Warm Earth Tones */
+  /* Brand Colors — Deep Espresso & Retro Film Accents */
+  --color-espresso-950: #130E0B;
+  --color-espresso-900: #1A130E;
+  --color-espresso-800: #221913;
+  --color-espresso-700: #2C2119;
+  --color-espresso-600: #3D2E23;
+
+  --color-marigold: #F2A93B;
+  --color-coral:    #E85D3F;
+  --color-teal:     #2D9596;
+  --color-sage:     #6E9F66;
+
   --color-parchment-50:  #fdf8f0;
   --color-parchment-100: #f9edda;
   --color-parchment-200: #f2d9b3;
   --color-parchment-300: #e8c08a;
-  --color-parchment-400: #dba462;
+  --color-parchment-400: #F2A93B;
   --color-parchment-500: #cc8a3f;
 
   --color-sage-50:  #f2f5f0;
   --color-sage-100: #dde8d9;
   --color-sage-200: #bdd2b5;
   --color-sage-300: #98b88e;
-  --color-sage-400: #739e69;
+  --color-sage-400: #6E9F66;
   --color-sage-500: #557a4d;
 
   --color-terra-50:  #fdf2ee;
   --color-terra-100: #f9ddd3;
   --color-terra-200: #f2b9a7;
-  --color-terra-300: #e8917a;
+  --color-terra-300: #E85D3F;
   --color-terra-400: #d96b52;
   --color-terra-500: #c24d33;
 
-  --color-ink-900:  #1a1410;
-  --color-ink-800:  #2d2419;
-  --color-ink-700:  #3d3222;
+  --color-ink-900:  #130E0B;
+  --color-ink-800:  #221913;
+  --color-ink-700:  #2C2119;
   --color-ink-600:  #5c4d37;
-  --color-ink-500:  #7a6650;
-  --color-ink-400:  #9c8878;
-  --color-ink-300:  #c0b0a2;
-  --color-ink-200:  #ddd3cb;
-  --color-ink-100:  #f0ebe6;
-  --color-ink-50:   #faf7f5;
+  --color-ink-500:  #8B7968;
+  --color-ink-400:  #B3A293;
+  --color-ink-300:  #D6C9BC;
+  --color-ink-200:  #EAE1D7;
+  --color-ink-100:  #F7F1E8;
+  --color-ink-50:   #FCF9F4;
 
-  --color-warm-gold: #c8a96e;
-  --color-wax-seal:  #8b3a2f;
+  --color-warm-gold: #F2A93B;
+  --color-wax-seal:  #E85D3F;
 
   /* Semantic */
   --color-background: var(--background);
@@ -50,32 +63,23 @@
   --color-accent:     var(--accent);
 
   /* Radius */
-  --radius-polaroid: 2px;
-  --radius-card: 12px;
+  --radius-polaroid: 4px;
+  --radius-card: 16px;
   --radius-pill: 9999px;
 
   /* Shadows */
-  --shadow-polaroid: 4px 4px 16px rgba(26,20,16,0.35), 0 1px 3px rgba(26,20,16,0.2);
-  --shadow-card: 0 4px 24px rgba(26,20,16,0.15);
-  --shadow-glow: 0 0 30px rgba(200,169,110,0.25);
+  --shadow-polaroid: 4px 6px 20px rgba(0,0,0,0.45), 0 1px 4px rgba(0,0,0,0.28);
+  --shadow-card: 0 8px 30px rgba(0,0,0,0.28);
+  --shadow-glow: 0 0 32px rgba(242,169,59,0.22);
 }
 
-/* ─── Dark-mode Variables (default for this app) ─── */
+/* ─── Deep Espresso Variables (default) ─── */
 :root {
-  --background: #1a1410;
-  --foreground: #f0ebe6;
-  --surface:    #2d2419;
-  --border:     #3d3222;
-  --accent:     #c8a96e;
-}
-
-/* Light mode variant (optional toggle) */
-.light {
-  --background: #fdf8f0;
-  --foreground: #1a1410;
-  --surface:    #f9edda;
-  --border:     #e8c08a;
-  --accent:     #8b3a2f;
+  --background: #130E0B;
+  --foreground: #F7F1E8;
+  --surface:    #221913;
+  --border:     #36281F;
+  --accent:     #F2A93B;
 }
 
 /* ─── Base Styles ─── */
@@ -87,7 +91,8 @@ html {
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  letter-spacing: 0.008em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;

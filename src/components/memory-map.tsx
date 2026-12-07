@@ -4,9 +4,11 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
+import { ArrowRight, ChevronLeft, ChevronRight, MapPin, X } from "lucide-react";
 import { directus, readItems, getThumbnailUrl } from "@/lib/directus";
 import type { Memory } from "@/lib/directus";
 import { useRequireAuth } from "@/contexts/auth-context";
+import { CategoryIcon } from "@/components/keepsly-logo";
 
 // Dynamically import the map canvas to avoid SSR (maplibre uses `window`)
 const MapCanvas = dynamic(
@@ -37,13 +39,13 @@ const MapCanvas = dynamic(
   }
 );
 
-const CATEGORY_META: Record<string, { icon: string; label: string }> = {
-  all:        { icon: "✦", label: "All" },
-  everyday:   { icon: "☀️", label: "Everyday" },
-  travel:     { icon: "✈️", label: "Travel" },
-  birthday:   { icon: "🎂", label: "Birthday" },
-  school:     { icon: "🏫", label: "School" },
-  university: { icon: "🎓", label: "Uni" },
+const CATEGORY_META: Record<string, { label: string }> = {
+  all:        { label: "All" },
+  everyday:   { label: "Everyday" },
+  travel:     { label: "Travel" },
+  birthday:   { label: "Birthday" },
+  school:     { label: "School" },
+  university: { label: "Uni" },
 };
 
 export function MemoryMapClient() {
@@ -106,23 +108,20 @@ export function MemoryMapClient() {
             className="hidden md:flex relative z-10 flex-shrink-0 flex-col overflow-y-auto"
             style={{
               width: 280,
-              background: "rgba(22,17,13,0.95)",
+              background: "rgba(19,14,11,0.96)",
               backdropFilter: "blur(20px)",
-              borderRight: "1px solid rgba(200,169,110,0.1)",
+              borderRight: "1px solid rgba(242,169,59,0.14)",
             }}
             aria-label="Map sidebar"
           >
             <div className="p-4">
               <h1
-                className="text-xl mb-1"
-                style={{ fontFamily: "var(--font-playfair), serif", color: "#f0ebe6" }}
+                className="text-xl mb-1 text-[#F7F1E8]"
+                style={{ fontFamily: "var(--font-playfair), serif" }}
               >
                 Memory Map
               </h1>
-              <p
-                className="text-xs mb-4"
-                style={{ color: "#7a6650", fontFamily: "var(--font-inter), sans-serif" }}
-              >
+              <p className="text-xs mb-4 text-[#B3A293]">
                 {isLoading
                   ? "Loading…"
                   : `${filtered.length} place${filtered.length !== 1 ? "s" : ""} mapped`}
@@ -131,29 +130,29 @@ export function MemoryMapClient() {
 
               {/* Category filters */}
               <div className="flex flex-wrap gap-1.5 mb-4">
-                {Object.entries(CATEGORY_META).map(([value, { icon, label }]) => (
+                {Object.entries(CATEGORY_META).map(([value, { label }]) => (
                   <button
                     key={value}
+                    type="button"
                     id={`map-filter-${value}`}
                     onClick={() => setFilter(value)}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs transition-all"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs transition-all"
                     style={{
-                      fontFamily: "var(--font-inter), sans-serif",
                       background:
                         filter === value
-                          ? "linear-gradient(135deg, #c8a96e, #dba462)"
-                          : "rgba(45,36,25,0.7)",
-                      color: filter === value ? "#1a1410" : "#9c8878",
+                          ? "linear-gradient(135deg, #F2A93B, #E85D3F)"
+                          : "#221913",
+                      color: filter === value ? "#130E0B" : "#B3A293",
                       border:
                         filter === value
                           ? "1px solid transparent"
-                          : "1px solid rgba(200,169,110,0.12)",
+                          : "1px solid rgba(242,169,59,0.16)",
                       fontWeight: filter === value ? 600 : 400,
                     }}
                     aria-pressed={filter === value}
                   >
-                    <span aria-hidden="true">{icon}</span>
-                    {label}
+                    <CategoryIcon category={value} className="w-3.5 h-3.5" />
+                    <span>{label}</span>
                   </button>
                 ))}
               </div>
@@ -193,16 +192,17 @@ export function MemoryMapClient() {
                       </p>
                       {selected.location_name && (
                         <p
-                          className="text-xs mb-2.5"
+                          className="flex items-center gap-1.5 text-xs mb-2.5"
                           style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
                         >
-                          📍 {selected.location_name}
+                          <MapPin className="w-3.5 h-3.5 text-[#F2A93B] shrink-0" aria-hidden="true" />
+                          <span className="truncate">{selected.location_name}</span>
                         </p>
                       )}
                       <Link
                         href={`/memory/${selected.id}`}
                         id={`sidebar-open-memory-${selected.id}`}
-                        className="inline-flex items-center justify-center gap-1 text-xs px-3 min-h-[38px] rounded-lg transition-colors"
+                        className="inline-flex items-center justify-center gap-1.5 text-xs px-3 min-h-[40px] rounded-lg transition-colors"
                         style={{
                           background: "rgba(200,169,110,0.16)",
                           color: "#c8a96e",
@@ -210,7 +210,8 @@ export function MemoryMapClient() {
                           border: "1px solid rgba(200,169,110,0.22)",
                         }}
                       >
-                        Open memory →
+                        <span>Open memory</span>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                       </Link>
                     </div>
                   </motion.div>
@@ -249,7 +250,11 @@ export function MemoryMapClient() {
         }}
         aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
       >
-        <span aria-hidden="true">{sidebarOpen ? "‹" : "›"}</span>
+        {sidebarOpen ? (
+          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+        ) : (
+          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+        )}
       </button>
 
       {/* ── Map canvas ─────────────────────────────────────────────────────── */}
@@ -257,29 +262,29 @@ export function MemoryMapClient() {
         {/* Mobile floating horizontal filter bar */}
         <div className="md:hidden absolute top-3 left-3 right-3 z-20 flex flex-col gap-1.5 pointer-events-none">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto pb-1">
-            {Object.entries(CATEGORY_META).map(([value, { icon, label }]) => (
+            {Object.entries(CATEGORY_META).map(([value, { label }]) => (
               <button
                 key={value}
+                type="button"
                 onClick={() => setFilter(value)}
-                className="flex items-center gap-1 px-3 min-h-[38px] rounded-xl text-xs whitespace-nowrap shrink-0 shadow-md"
+                className="flex items-center gap-1.5 px-3 min-h-[40px] rounded-xl text-xs whitespace-nowrap shrink-0 shadow-md"
                 style={{
-                  fontFamily: "var(--font-inter), sans-serif",
                   background:
                     filter === value
-                      ? "linear-gradient(135deg, #c8a96e, #dba462)"
-                      : "rgba(26,20,16,0.88)",
+                      ? "linear-gradient(135deg, #F2A93B, #E85D3F)"
+                      : "rgba(19,14,11,0.9)",
                   backdropFilter: "blur(12px)",
-                  color: filter === value ? "#1a1410" : "#ddd3cb",
+                  color: filter === value ? "#130E0B" : "#F7F1E8",
                   border:
                     filter === value
                       ? "1px solid transparent"
-                      : "1px solid rgba(200,169,110,0.2)",
+                      : "1px solid rgba(242,169,59,0.22)",
                   fontWeight: filter === value ? 600 : 500,
                 }}
                 aria-pressed={filter === value}
               >
-                <span aria-hidden="true">{icon}</span>
-                {label}
+                <CategoryIcon category={value} className="w-3.5 h-3.5" />
+                <span>{label}</span>
               </button>
             ))}
           </div>
@@ -352,23 +357,24 @@ export function MemoryMapClient() {
                 )}
                 <Link
                   href={`/memory/${selected.id}`}
-                  className="inline-flex items-center justify-center px-3.5 min-h-[38px] rounded-xl text-xs font-semibold"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-xs font-semibold"
                   style={{
-                    background: "linear-gradient(135deg, #c8a96e, #dba462)",
-                    color: "#1a1410",
+                    background: "linear-gradient(135deg, #F2A93B, #E85D3F)",
+                    color: "#130E0B",
                   }}
                 >
-                  Open memory →
+                  <span>Open gallery</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </Link>
               </div>
               <button
                 type="button"
                 onClick={() => setSelected(null)}
                 aria-label="Close memory preview"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-lg shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl shrink-0"
                 style={{ color: "#9c8878" }}
               >
-                ×
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </motion.div>
           )}

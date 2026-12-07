@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { ChevronRight, Cloud } from "lucide-react";
 import { useRequireAuth } from "@/contexts/auth-context";
 import {
   getCloudinaryStatus,
@@ -92,7 +93,7 @@ export default function StorageSettingsPage() {
       className="min-h-dvh pb-28 md:pb-16"
       style={{
         background:
-          "radial-gradient(ellipse at top, rgba(200,169,110,0.06) 0%, transparent 55%), #1a1410",
+          "radial-gradient(ellipse at top, rgba(45,149,150,0.08) 0%, transparent 55%), #130E0B",
       }}
     >
       <div className="max-w-2xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10">
@@ -106,7 +107,9 @@ export default function StorageSettingsPage() {
                 Home
               </Link>
             </li>
-            <li aria-hidden="true">›</li>
+            <li aria-hidden="true">
+              <ChevronRight className="w-3.5 h-3.5" />
+            </li>
             <li style={{ color: "#c0b0a2" }}>Cloud Storage</li>
           </ol>
         </nav>
@@ -140,26 +143,39 @@ export default function StorageSettingsPage() {
                 : "1px solid rgba(200,169,110,0.15)",
             }}
           >
-            <div className="min-w-0">
-              <p
-                className="text-sm font-semibold break-words"
+            <div className="min-w-0 flex items-start gap-3">
+              <div
+                className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                 style={{
-                  color: status?.configured ? "#bdd2b5" : "#f0ebe6",
-                  fontFamily: "var(--font-inter), sans-serif",
+                  background: status?.configured
+                    ? "rgba(85,122,77,0.25)"
+                    : "rgba(242,169,59,0.14)",
+                  color: status?.configured ? "#bdd2b5" : "#F2A93B",
                 }}
               >
-                {status?.configured
-                  ? `Connected to Cloudinary (${status.cloudName})`
-                  : "No personal cloud connected yet"}
-              </p>
-              <p
-                className="text-xs mt-1"
-                style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
-              >
-                {status?.configured
-                  ? `API Key ${status.apiKeyMasked} · Delivery: ${status.deliveryType}`
-                  : "Connect your Cloudinary credentials below to upload directly to your account."}
-              </p>
+                <Cloud className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p
+                  className="text-sm font-semibold break-words"
+                  style={{
+                    color: status?.configured ? "#bdd2b5" : "#f0ebe6",
+                    fontFamily: "var(--font-inter), sans-serif",
+                  }}
+                >
+                  {status?.configured
+                    ? `Connected to Cloudinary (${status.cloudName})`
+                    : "No personal cloud connected yet"}
+                </p>
+                <p
+                  className="text-xs mt-1"
+                  style={{ color: "#9c8878", fontFamily: "var(--font-inter), sans-serif" }}
+                >
+                  {status?.configured
+                    ? `API Key ${status.apiKeyMasked} · Delivery: ${status.deliveryType}`
+                    : "Connect your Cloudinary credentials below to upload directly to your account."}
+                </p>
+              </div>
             </div>
             {status?.configured && (
               <button
@@ -347,10 +363,9 @@ export default function StorageSettingsPage() {
             style={{
               background:
                 cloudName && apiKey && apiSecret
-                  ? "linear-gradient(135deg, #c8a96e, #dba462)"
-                  : "rgba(200,169,110,0.25)",
-              color: cloudName && apiKey && apiSecret ? "#1a1410" : "#5c4d37",
-              fontFamily: "var(--font-inter), sans-serif",
+                  ? "linear-gradient(135deg, #F2A93B, #E85D3F)"
+                  : "rgba(242,169,59,0.22)",
+              color: cloudName && apiKey && apiSecret ? "#130E0B" : "#857263",
             }}
           >
             {isSaving ? "Saving…" : "Save Cloudinary Credentials"}

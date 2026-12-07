@@ -14,7 +14,7 @@ type Props = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   return {
-    title: `Memory — Our Places`,
+    title: `Memory — Keepsly`,
     description: `View memory and its collaborative thread.`,
   };
 }

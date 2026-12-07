@@ -2,90 +2,97 @@
 
 import { useEffect, useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { MessageCircle } from "lucide-react";
 import { directus, createRealtimeClient, readItems } from "@/lib/directus";
 import type { ThreadEntry } from "@/lib/directus";
 import { ThreadEntryCard } from "@/components/thread-entry";
 
 type Props = {
   memoryId: string;
-  /** Increment to trigger a re-fetch after adding a new entry */
   refreshKey?: number;
 };
 
 export function ThreadFeed({ memoryId, refreshKey = 0 }: Props) {
   const [entries, setEntries] = useState<ThreadEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const unsubscribeRef = useRef<(() => void) | undefined>(undefined);
 
-  // Auto-scroll to bottom on new entries
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [entries.length]);
 
-  const fetchEntries = useCallback(async () => {
-    try {
-      const data = await directus.request(
-        readItems("thread_entries", {
-          filter: { memory_id: { _eq: memoryId } } as Record<string, unknown>,
-          sort: ["date_created"],
-          fields: [
-            "id",
-            "type",
-            "content",
-            "photos",
-            "voice_note",
-            "sticky_color",
-            "created_by",
-            "is_future_message",
-            "unlock_date",
-            "date_created",
-          ],
-          limit: -1,
-        })
-      );
-      setEntries(data as ThreadEntry[]);
-    } catch {
-      setError("Couldn't load thread entries.");
-    } finally {
-      setIsLoading(false);
-    }
+  const loadEntries = useCallback(async () => {
+    const data = await directus.request(
+      readItems("thread_entries", {
+        filter: { memory_id: { _eq: memoryId } } as Record<string, unknown>,
+        sort: ["date_created"],
+        fields: [
+          "id",
+          "type",
+          "content",
+          "photos",
+          "voice_note",
+          "sticky_color",
+          "created_by",
+          "date_created",
+        ],
+        limit: -1,
+      })
+    );
+    return data as ThreadEntry[];
   }, [memoryId]);
 
-  // Re-fetch when a new entry is added (refreshKey changes)
   useEffect(() => {
-    if (refreshKey > 0) {
-      fetchEntries();
-    }
-  }, [refreshKey, fetchEntries]);
+    if (refreshKey === 0) return;
+    let active = true;
+    loadEntries()
+      .then((data) => {
+        if (active) setEntries(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [refreshKey, loadEntries]);
 
-  // Initial fetch + WebSocket subscription
   useEffect(() => {
     let isActive = true;
-    setIsLoading(true);
-    setError(null);
+    loadEntries()
+      .then((data) => {
+        if (isActive) {
+          setEntries(data);
+          setError(null);
+        }
+      })
+      .catch(() => {
+        if (isActive) setError("Couldn't load thread entries.");
+      })
+      .finally(() => {
+        if (isActive) setIsLoading(false);
+      });
 
-    // 1. Fetch existing entries
-    fetchEntries();
-
-    // 2. Set up real-time subscription
     const rtClient = createRealtimeClient();
 
     async function setupWebSocket() {
       try {
         await rtClient.connect();
         if (!isActive) return;
-        setIsConnected(true);
 
         const result = await rtClient.subscribe("thread_entries", {
           event: "create",
           query: {
             filter: { memory_id: { _eq: memoryId } } as Record<string, unknown>,
             fields: [
-              "id", "type", "content", "photos", "voice_note",
-              "sticky_color", "created_by", "is_future_message", "unlock_date", "date_created",
+              "id",
+              "type",
+              "content",
+              "photos",
+              "voice_note",
+              "sticky_color",
+              "created_by",
+              "date_created",
             ],
           },
         });
@@ -104,7 +111,6 @@ export function ThreadFeed({ memoryId, refreshKey = 0 }: Props) {
               ? (message.data as ThreadEntry[])
               : [message.data as ThreadEntry];
             setEntries((prev) => {
-              // Deduplicate by ID
               const ids = new Set(prev.map((e) => e.id));
               const novel = incoming.filter((e) => !ids.has(e.id));
               return novel.length > 0 ? [...prev, ...novel] : prev;
@@ -112,20 +118,17 @@ export function ThreadFeed({ memoryId, refreshKey = 0 }: Props) {
           }
         }
       } catch {
-        // WebSocket failed — app still works, just without real-time
-        if (isActive) setIsConnected(false);
+        // Real-time unavailable — standard fetch still works
       }
     }
 
-    setupWebSocket();
+    void setupWebSocket();
 
     return () => {
       isActive = false;
       unsubscribeRef.current?.();
     };
-  }, [memoryId, fetchEntries]);
-
-  // ─── Render ──────────────────────────────────────────────────────────────
+  }, [memoryId, loadEntries]);
 
   if (isLoading) {
     return (
@@ -145,61 +148,37 @@ export function ThreadFeed({ memoryId, refreshKey = 0 }: Props) {
 
   return (
     <div className="relative">
-      {/* Real-time indicator */}
-      <div className="flex items-center justify-end mb-4 gap-1.5">
-        <div
-          className={`w-2 h-2 rounded-full ${isConnected ? "animate-pulse" : ""}`}
-          style={{ background: isConnected ? "#557a4d" : "#5c4d37" }}
-          title={isConnected ? "Real-time: connected" : "Real-time: offline"}
-          aria-label={isConnected ? "Real-time connected" : "Real-time disconnected"}
-        />
-        <span
-          className="text-xs"
-          style={{ color: "#5c4d37", fontFamily: "var(--font-inter), sans-serif" }}
-        >
-          {isConnected ? "live" : "offline"}
-        </span>
-      </div>
-
-      {/* Empty thread */}
       {entries.length === 0 && !error && (
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="py-16 text-center"
+          className="py-12 text-center"
         >
-          <p className="text-4xl mb-4" aria-hidden="true">💬</p>
+          <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-[#221913] border border-[#F2A93B]/20 flex items-center justify-center text-[#F2A93B]">
+            <MessageCircle className="w-5 h-5" aria-hidden="true" />
+          </div>
           <p
-            className="text-base"
-            style={{
-              fontFamily: "var(--font-playfair), serif",
-              color: "#7a6650",
-            }}
+            className="text-base text-[#857263]"
+            style={{ fontFamily: "var(--font-playfair), serif" }}
           >
-            No entries yet. Be the first to add something!
+            No notes yet. Leave the first comment or note!
           </p>
         </motion.div>
       )}
 
-      {/* Error */}
       {error && (
-        <p
-          className="text-sm py-4"
-          style={{ color: "#e8917a", fontFamily: "var(--font-inter), sans-serif" }}
-          role="alert"
-        >
+        <p className="text-sm py-4 text-[#E85D3F]" role="alert">
           {error}
         </p>
       )}
 
-      {/* Entries */}
       <AnimatePresence initial={false}>
         {entries.map((entry, i) => (
           <motion.div
             key={entry.id}
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: i < 5 ? i * 0.06 : 0 }}
+            transition={{ duration: 0.3, delay: i < 5 ? i * 0.05 : 0 }}
           >
             <ThreadEntryCard entry={entry} />
           </motion.div>
